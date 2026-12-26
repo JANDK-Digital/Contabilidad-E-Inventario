@@ -731,11 +731,11 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 <div class="modal-ov" id="reciboModal"><div class="modal-box" style="max-width:420px"><div class="modal-h"><h2>🧾 Recibo de Venta</h2><button class="modal-x" onclick="closeM('reciboModal')"><i class="fas fa-times"></i></button></div><div class="modal-b">
   <div id="reciboBody"></div>
   <div style="margin-top:14px">
-    <label class="fl">📱 Número de WhatsApp del cliente (opcional)</label>
+    <label class="fl">📱 Número de WhatsApp del cliente</label>
     <input class="fi" id="waNumber" inputmode="tel" placeholder="Ej: 300 123 4567 (sin indicativo)" style="margin-bottom:9px">
   </div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
-    <button class="btn btn-suc" style="grid-column:1/-1" onclick="shareReciboImage()"><i class="fas fa-share-alt"></i> Compartir imagen HD (WhatsApp)</button>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px">
+    <button class="btn btn-suc" onclick="shareReciboImage()"><i class="fas fa-share-alt"></i> Compartir imagen HD (WhatsApp)</button>
     <button class="btn btn-pri" onclick="chatConNumero()"><i class="fab fa-whatsapp"></i> Chat al número</button>
     <button class="btn btn-soft" onclick="descargarRecibo()"><i class="fas fa-download"></i> Descargar HD</button>
     <button class="btn btn-org" onclick="printRecibo()"><i class="fas fa-print"></i> Imprimir / PDF</button>
@@ -1413,31 +1413,90 @@ async function buildReciboFile(){
 }
 function descargarBlob(bl,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download=name; a.click(); }
 
-// ---- Acciones de compartir ----
-async function shareReciboImage(){
+// ---- Acciones de compartir (SOLO IMAGEN, SIN TEXTO) ----
+function reciboNumero(){ return 'V-'+String(reciboActual.id).replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase(); }
+function waLimpio(){
+  let n=($('waNumber')?.value||'').replace(/[^0-9]/g,'');
+  if(!n) return '';
+  if(n.length<=10) n='57'+n; // Colombia por defecto
+  return n;
+}
+
+// Generar imagen HD en canvas
+function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function linea(ctx,y,W){ ctx.save(); ctx.strokeStyle='#bbb'; ctx.lineWidth=2; ctx.setLineDash([7,7]); ctx.beginPath(); ctx.moveTo(28,y); ctx.lineTo(W-28,y); ctx.stroke(); ctx.restore(); }
+function fila(ctx,lbl,val,y,W,col){ ctx.fillStyle='#666'; ctx.font='500 21px Arial'; ctx.textAlign='left'; ctx.fillText(lbl,28,y); ctx.fillStyle=col||'#111'; ctx.font='700 22px Arial'; ctx.textAlign='right'; ctx.fillText(val,W-28,y); ctx.textAlign='left'; }
+function loadImage(url){ return new Promise(res=>{ if(!url)return res(null); const i=new Image(); i.crossOrigin='anonymous'; i.onload=()=>res(i); i.onerror=()=>res(null); i.src=url; }); }
+
+async function buildReciboCanvas(){
+  const m=reciboActual; if(!m) return null;
+  const b=draftBrand, W=680, S=2.5;
+  const prim=(getComputedStyle(document.documentElement).getPropertyValue('--primary')||'#6C5CE7').trim();
+  const c=document.createElement('canvas'); c.width=W*S; c.height=1050*S;
+  const x=c.getContext('2d'); x.scale(S,S);
+  x.fillStyle='#ffffff'; x.fillRect(0,0,W,1050);
+  let y=52;
+  const logo=await loadImage(b.logo_tipo==='image'&&b.logo_url?b.logo_url:null);
+  x.save(); rr(x,(W-96)/2,y,96,96,20); x.clip();
+  if(logo){ x.drawImage(logo,(W-96)/2,y,96,96); }
+  else { x.fillStyle='#0F1724'; x.fillRect((W-96)/2,y,96,96);
+    x.fillStyle='#fff'; x.font='800 40px Arial'; x.textAlign='center';
+    x.fillText((b.nombre||'JK').trim().slice(0,2).toUpperCase(),W/2,y+62); }
+  x.restore();
+  y+=128;
+  x.fillStyle='#111'; x.font='800 32px Arial'; x.textAlign='center'; x.fillText(b.nombre||'',W/2,y); y+=30;
+  x.fillStyle='#666'; x.font='400 19px Arial'; x.fillText(b.subtitulo||'',W/2,y); y+=34;
+  linea(x,y,W); y+=36;
+  const num=reciboNumero();
+  fila(x,'Recibo No.',num,y,W,prim); y+=36;
+  fila(x,'Fecha',fmtDate(m.creado_en),y,W); y+=34;
+  fila(x,'Hora',fmtTime(m.creado_en),y,W); y+=34;
+  fila(x,'Atendido por',(perfil?.nombre||''),y,W); y+=40;
+  linea(x,y,W); y+=44;
+  x.fillStyle='#111'; x.font='800 28px Arial'; x.textAlign='left'; x.fillText(m.producto_nombre,28,y,624); y+=44;
+  fila(x,'Código',(m.producto_codigo||'S/C'),y,W); y+=38;
+  fila(x,'Cantidad',m.cantidad+' uds',y,W); y+=36;
+  fila(x,'Precio unitario',cop(m.precio_unitario),y,W); y+=36;
+  fila(x,'Método de pago',m.metodo_pago==='transfer'?'Transferencia':'Efectivo',y,W); y+=38;
+  if(m.notas){ fila(x,'Nota',String(m.notas).slice(0,26),y,W); y+=36; }
+  linea(x,y,W); y+=52;
+  x.fillStyle='#666'; x.font='700 24px Arial'; x.textAlign='left'; x.fillText('TOTAL',28,y);
+  x.fillStyle=prim; x.font='800 46px Arial'; x.textAlign='right'; x.fillText(cop(m.total),W-28,y+4); y+=66;
+  linea(x,y,W); y+=44;
+  x.fillStyle='#555'; x.font='400 19px Arial'; x.textAlign='center';
+  x.fillText('¡Gracias por su compra!',W/2,y); y+=28;
+  x.fillText('Comprobante de transacción',W/2,y);
+  return c;
+}
+async function buildReciboFile(){
+  const cv=await buildReciboCanvas();
+  if(!cv) return null;
+  return await new Promise(res=>cv.toBlob(bl=>res(bl?new File([bl],`recibo-${reciboNumero()}.png`,{type:'image/png'}):null),'image/png',0.95));
+}
+function descargarBlob(bl,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download=name; a.click(); }
+
+// FLUJO PRINCIPAL: número → imagen se descarga sola → chat abierto → solo adjuntar
+async function enviarWA(){
+  if(!reciboActual)return;
+  const n=waLimpio();
+  if(!n){ toast('Escribe el número del cliente arriba','wrn'); $('waNumber').focus(); return; }
+  toast('Preparando imagen HD...','inf');
+  const file=await buildReciboFile();
+  if(file) descargarBlob(file,`recibo-${reciboNumero()}.png`);
+  window.open(`https://wa.me/${n}`,'_blank','noopener');
+  toast('📎 En el chat: toca 📎 → la imagen está en recientes','inf');
+}
+// Compartir imagen SIN texto por el menú nativo
+async function compartirImagen(){
   if(!reciboActual)return;
   toast('Generando imagen HD...','inf');
   const file=await buildReciboFile();
-  if(!file){toast('No se pudo generar la imagen','err');return;}
-  // 1° Opción: menú nativo de compartir (Android/iPhone moderno)
+  if(!file){toast('No se pudo generar','err');return;}
   if(navigator.canShare && navigator.canShare({files:[file]})){
-    try{ await navigator.share({files:[file],title:'Recibo '+reciboNumero(),text:reciboTexto()}); return; }catch(e){ if(e?.name==='AbortError')return; }
+    try{ await navigator.share({files:[file]}); return; }catch(e){ if(e?.name==='AbortError')return; }
   }
-  // 2° Si hay número: descargar imagen y abrir chat directo
-  const n=waLimpio();
-  if(n){ descargarBlob(file,`recibo-${reciboNumero()}.png`); window.open(`https://wa.me/${n}?text=${encodeURIComponent(reciboTexto())}`,'_blank','noopener'); toast('Imagen descargada: adjúntala en el chat','inf'); return; }
-  // 3° Última opción: solo descargar
   descargarBlob(file,`recibo-${reciboNumero()}.png`);
-  toast('Imagen HD descargada. Compártela desde tu galería','inf');
-}
-async function chatConNumero(){
-  if(!reciboActual)return;
-  const n=waLimpio();
-  if(!n){toast('Escribe el número del cliente','wrn');$('waNumber').focus();return;}
-  const file=await buildReciboFile();
-  if(file) descargarBlob(file,`recibo-${reciboNumero()}.png`);
-  window.open(`https://wa.me/${n}?text=${encodeURIComponent(reciboTexto())}`,'_blank','noopener');
-  toast('Chat abierto. Adjunta la imagen descargada','inf');
+  toast('Imagen descargada','inf');
 }
 async function descargarRecibo(){
   if(!reciboActual)return;
@@ -1451,7 +1510,7 @@ function printRecibo(){
   $('printArea').style.display='block';
   setTimeout(()=>{ window.print(); setTimeout(()=>{ $('printArea').style.display='none'; },400); },80);
 }
-async function copyRecibo(){ if(!reciboActual)return; await navigator.clipboard.writeText(reciboTexto()).catch(()=>{}); toast('Texto copiado','inf'); }
+async function copyRecibo(){ if(!reciboActual)return; const m=reciboActual,b=draftBrand; await navigator.clipboard.writeText(`Recibo ${reciboNumero()} · ${b.nombre} · ${m.producto_nombre} x${m.cantidad} · ${cop(m.total)} · ${fmtDate(m.creado_en)} ${fmtTime(m.creado_en)}`).catch(()=>{}); toast('Resumen copiado','inf'); }
 
 async function delMov(id){ if(!canAdmin()||!confirm('¿Eliminar movimiento y revertir stock?'))return; const { error }=await sb.rpc('eliminar_movimiento',{p_mov_id:id}); if(error){toast(error.message,'err');return;} toast('Movimiento eliminado','suc'); loadProductos(); loadMovs(); }
 
