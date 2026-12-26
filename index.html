@@ -255,6 +255,26 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
   .modal-ov{padding:0;align-items:flex-end}.modal-box{border-radius:20px 20px 0 0;max-height:92vh}
   .toast{left:12px;right:12px;top:12px;transform:translateY(-120%);max-width:none}.toast.show{transform:translateY(0)}
 }
+/* RECIBO DE VENTA */
+.receipt{background:#fff;color:#222;font-family:'Courier New',monospace;max-width:340px;margin:0 auto;padding:18px 16px;border-radius:8px}
+.r-center{text-align:center}
+.r-store{font-size:18px;font-weight:800;letter-spacing:1px}
+.r-sub{font-size:11px;color:#555}
+.r-sep{border-top:1px dashed #999;margin:10px 0}
+.r-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:3px 0}
+.r-row span:first-child{color:#555}
+.r-row span:last-child{font-weight:700;text-align:right}
+.r-prod{font-size:14px;font-weight:800;margin:4px 0}
+.r-big{font-size:20px;font-weight:800}
+.r-foot{text-align:center;font-size:11px;color:#555;margin-top:8px;line-height:1.5}
+.r-logo{width:52px;height:52px;border-radius:12px;margin:0 auto 6px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#0F1724;color:#fff;font-size:22px}
+.r-logo img{width:100%;height:100%;object-fit:cover}
+@media print{
+  body > *:not(#printArea){display:none!important}
+  #printArea{display:block!important;position:static;padding:10px;background:#fff}
+  .receipt{max-width:100%}
+}
+
 </style>
 <style id="dynTheme"></style>
 </head>
@@ -706,6 +726,17 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 <div class="modal-ov" id="pricesModal"><div class="modal-box"><div class="modal-h"><h2>💲 Editar Precios (COP)</h2><button class="modal-x" onclick="closeM('pricesModal')"><i class="fas fa-times"></i></button></div><div class="modal-b"><div class="stack" id="pricesList" style="max-height:60vh;overflow-y:auto"></div><div class="btn-grp"><button class="btn btn-pri" onclick="closeM('pricesModal')">Listo</button></div></div></div></div>
 
 <div class="modal-ov" id="exportModal"><div class="modal-box" style="max-width:420px"><div class="modal-h"><h2>Exportar CSV</h2><button class="modal-x" onclick="closeM('exportModal')"><i class="fas fa-times"></i></button></div><div class="modal-b"><button class="btn btn-pri" style="width:100%;margin-bottom:9px" onclick="exportCSV('products')"><i class="fas fa-boxes"></i> Exportar Productos</button><button class="btn btn-suc" style="width:100%;margin-bottom:9px" onclick="exportCSV('sales')"><i class="fas fa-receipt"></i> Exportar Ventas y Compras</button><button class="btn btn-org" style="width:100%" onclick="exportCSV('all')"><i class="fas fa-file-export"></i> Exportar Todo</button></div></div></div>
+
+<!-- MODAL RECIBO -->
+<div class="modal-ov" id="reciboModal"><div class="modal-box" style="max-width:420px"><div class="modal-h"><h2>🧾 Recibo de Venta</h2><button class="modal-x" onclick="closeM('reciboModal')"><i class="fas fa-times"></i></button></div><div class="modal-b">
+  <div id="reciboBody"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px">
+    <button class="btn btn-pri" onclick="printRecibo()"><i class="fas fa-print"></i> Imprimir / PDF</button>
+    <button class="btn btn-suc" onclick="shareReciboWA()"><i class="fab fa-whatsapp"></i> Enviar</button>
+  </div>
+  <button class="btn btn-soft" style="width:100%;margin-top:9px" onclick="copyRecibo()"><i class="fas fa-copy"></i> Copiar texto del recibo</button>
+</div></div></div>
+<div id="printArea" style="display:none"></div>
 
 <div class="toast" id="toast"><i id="tIc" class="fas fa-check-circle"></i><span id="tMsg"></span></div>
 
@@ -1194,7 +1225,7 @@ function prodCardHTML(p){
 function movCardHTML(m){
   const isS=m.tipo==='sell', adm=canAdmin();
   const pay=isS?`<span class="pay-pill ${m.metodo_pago==='transfer'?'pay-tr':'pay-cash'}"><i class="fas ${m.metodo_pago==='transfer'?'fa-university':'fa-money-bill-wave'}"></i> ${m.metodo_pago==='transfer'?'Transferencia':'Efectivo'}</span>`:'';
-  return `<div class="sale-card ${isS?'':'buy'}"><div class="sale-hdr"><div><span class="sale-type ${isS?'sell':'buy'}">${isS?'💰 Venta':'🛒 Compra'}</span>${m.es_demo?' <span style="font-size:8px;background:#FFF3E0;color:#E67E22;padding:2px 6px;border-radius:5px;font-weight:700">EJ</span>':''}</div><div class="sale-dt"><span class="sale-date">${fmtDate(m.creado_en)}</span><span class="sale-time"><i class="fas fa-clock"></i> ${fmtTime(m.creado_en)}</span></div></div><div class="sale-name">${esc(m.producto_nombre)}</div><div class="sale-meta"><span>#${esc(m.producto_codigo||'S/C')}</span><span>${m.cantidad} uds</span><span>${cop(m.precio_unitario)}/ud</span></div><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">${pay||'<span></span>'}${adm?`<button class="act-btn act-del" style="width:28px;height:28px;margin-top:6px" onclick="delMov('${m.id}')" title="Eliminar y revertir stock"><i class="fas fa-trash"></i></button>`:''}</div><div class="sale-tot"><span style="font-size:11px;color:var(--gray-500);font-weight:500">Total</span><span style="color:${isS?'var(--success)':'#E67E22'}">${isS?'+':'−'}${cop(m.total)}</span></div></div>`;
+  return `<div class="sale-card ${isS?'':'buy'}"><div class="sale-hdr"><div><span class="sale-type ${isS?'sell':'buy'}">${isS?'💰 Venta':'🛒 Compra'}</span>${m.es_demo?' <span style="font-size:8px;background:#FFF3E0;color:#E67E22;padding:2px 6px;border-radius:5px;font-weight:700">EJ</span>':''}</div><div class="sale-dt"><span class="sale-date">${fmtDate(m.creado_en)}</span><span class="sale-time"><i class="fas fa-clock"></i> ${fmtTime(m.creado_en)}</span></div></div><div class="sale-name">${esc(m.producto_nombre)}</div><div class="sale-meta"><span>#${esc(m.producto_codigo||'S/C')}</span><span>${m.cantidad} uds</span><span>${cop(m.precio_unitario)}/ud</span></div><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${pay}${isS?`<button class="act-btn act-edit" style="width:28px;height:28px" onclick="reimprimir('${m.id}')" title="Ver recibo"><i class="fas fa-receipt"></i></button>`:''}</div>${adm?`<button class="act-btn act-del" style="width:28px;height:28px" onclick="delMov('${m.id}')" title="Eliminar y revertir stock"><i class="fas fa-trash"></i></button>`:''}</div><div class="sale-tot"><span style="font-size:11px;color:var(--gray-500);font-weight:500">Total</span><span style="color:${isS?'var(--success)':'#E67E22'}">${isS?'+':'−'}${cop(m.total)}</span></div></div>`;
 }
 function renderDashboard(){
   const list=visibleMovs(), ventas=list.filter(m=>m.tipo==='sell');
@@ -1260,7 +1291,68 @@ function pickPay(m){ payMethod=m; document.querySelectorAll('.pay-opt').forEach(
 function onMovProdChange(){ const p=products.find(x=>x.id===$('mmProd').value); if(!p){$('mmInfo').classList.add('hidden');$('mmPrice').value=0;$('mmPriceDisp').value='$0';updateMovTotal();return;} const pr=movType==='sell'?Number(p.precio):Number(p.costo); $('mmPrice').value=pr; $('mmPriceDisp').value=movType==='sell'?cop(pr):pr; $('mmInfo').classList.remove('hidden'); $('mmInfo').innerHTML=`<b>Categoría:</b> ${esc(catMeta(p.categoria_id).nombre)} · <b>Stock:</b> ${p.stock} uds · <b>Precio:</b> ${cop(pr)} COP`; updateMovTotal(); }
 function onBuyPriceIn(el){ if(movType!=='buy')return; $('mmPrice').value=parseFloat(el.value)||0; updateMovTotal(); }
 function updateMovTotal(){ const qty=parseInt($('mmQty').value,10)||0, pr=parseFloat($('mmPrice').value)||0; $('mmTotal').textContent=cop(qty*pr); const p=products.find(x=>x.id===$('mmProd').value), al=$('mmAlert'), btn=$('mmSaveBtn'); if(p&&movType==='sell'&&(p.stock<=0||qty>p.stock)){al.textContent=p.stock<=0?`🚫 "${p.nombre}" está agotado.`:`🚫 Solo quedan ${p.stock} uds.`;al.classList.add('show');btn.disabled=true;}else{al.classList.remove('show');btn.disabled=false;} }
-async function saveMov(){ const pid=$('mmProd').value, qty=parseInt($('mmQty').value,10)||0, notes=$('mmNotes').value.trim(); if(!pid||qty<=0){toast('Selecciona producto y cantidad','err');return;} $('mmSaveBtn').disabled=true; const { error }=movType==='sell'?await sb.rpc('registrar_venta',{p_producto_id:pid,p_cantidad:qty,p_metodo_pago:payMethod,p_notas:notes}):await sb.rpc('registrar_compra',{p_producto_id:pid,p_cantidad:qty,p_precio_unitario:parseFloat($('mmPrice').value)||0,p_notas:notes}); $('mmSaveBtn').disabled=false; if(error){toast(error.message,'err');return;} closeM('movModal'); toast(movType==='sell'?'💰 Venta sincronizada':'🛒 Compra sincronizada','suc'); loadProductos(); loadMovs(); }
+async function saveMov(){
+  const pid=$('mmProd').value, qty=parseInt($('mmQty').value,10)||0, notes=$('mmNotes').value.trim();
+  if(!pid||qty<=0){toast('Selecciona producto y cantidad','err');return;}
+  $('mmSaveBtn').disabled=true;
+  const { data, error }=movType==='sell'
+    ? await sb.rpc('registrar_venta',{p_producto_id:pid,p_cantidad:qty,p_metodo_pago:payMethod,p_notas:notes})
+    : await sb.rpc('registrar_compra',{p_producto_id:pid,p_cantidad:qty,p_precio_unitario:parseFloat($('mmPrice').value)||0,p_notas:notes});
+  $('mmSaveBtn').disabled=false;
+  if(error){toast(error.message,'err');return;}
+  closeM('movModal');
+  loadProductos(); loadMovs();
+  if(movType==='sell'){
+    const { data:mv }=await sb.from('movimientos').select('*').eq('id',data).single();
+    if(mv){ toast('💰 Venta sincronizada · Recibo listo','suc'); showRecibo(mv); }
+    else toast('💰 Venta sincronizada','suc');
+  } else {
+    toast('🛒 Compra sincronizada','suc');
+  }
+}
+// ===== RECIBO DE VENTA =====
+let reciboActual=null;
+function showRecibo(m){
+  reciboActual=m;
+  const b=draftBrand, num='V-'+String(m.id).replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase();
+  $('reciboBody').innerHTML=`<div class="receipt">
+    <div class="r-logo">${b.logo_tipo==='image'&&b.logo_url?`<img src="${esc(b.logo_url)}">`:`<i class="fas ${esc(b.logo_icono||'fa-store')}"></i>`}</div>
+    <div class="r-center r-store">${esc(b.nombre)}</div>
+    <div class="r-center r-sub">${esc(b.subtitulo||'')}</div>
+    <div class="r-sep"></div>
+    <div class="r-row"><span>Recibo No.</span><span>${num}</span></div>
+    <div class="r-row"><span>Fecha</span><span>${fmtDate(m.creado_en)}</span></div>
+    <div class="r-row"><span>Hora</span><span>${fmtTime(m.creado_en)}</span></div>
+    <div class="r-row"><span>Atendido por</span><span>${esc(perfil?.nombre||'')}</span></div>
+    <div class="r-sep"></div>
+    <div class="r-prod">${esc(m.producto_nombre)}</div>
+    <div class="r-row"><span>Código</span><span>${esc(m.producto_codigo||'S/C')}</span></div>
+    <div class="r-row"><span>Cantidad</span><span>${m.cantidad} uds</span></div>
+    <div class="r-row"><span>Precio unitario</span><span>${cop(m.precio_unitario)}</span></div>
+    <div class="r-row"><span>Método de pago</span><span>${m.metodo_pago==='transfer'?'Transferencia':'Efectivo'}</span></div>
+    ${m.notas?`<div class="r-row"><span>Nota</span><span>${esc(m.notas)}</span></div>`:''}
+    <div class="r-sep"></div>
+    <div class="r-row r-total"><span>TOTAL</span><span class="r-big">${cop(m.total)}</span></div>
+    <div class="r-sep"></div>
+    <div class="r-foot">¡Gracias por su compra!<br>Este recibo es comprobante de su transacción.<br>${esc(b.nombre)} · ${fmtTime(m.creado_en)}</div>
+  </div>`;
+  $('reciboModal').classList.add('show');
+}
+function reimprimir(id){ const m=movs.find(x=>x.id===id); if(m) showRecibo(m); }
+function printRecibo(){
+  if(!reciboActual)return;
+  $('printArea').innerHTML=$('reciboBody').innerHTML;
+  $('printArea').style.display='block';
+  setTimeout(()=>{ window.print(); setTimeout(()=>{ $('printArea').style.display='none'; },400); },80);
+}
+function reciboTexto(){
+  const m=reciboActual; if(!m)return'';
+  const b=draftBrand, num='V-'+String(m.id).replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase();
+  return `🧾 *RECIBO DE VENTA*\n*${b.nombre}*\n${b.subtitulo||''}\n──────────────\nRecibo: ${num}\nFecha: ${fmtDate(m.creado_en)}\nHora: ${fmtTime(m.creado_en)}\nAtendido: ${perfil?.nombre||''}\n──────────────\nProducto: ${m.producto_nombre}\nCódigo: ${m.producto_codigo||'S/C'}\nCantidad: ${m.cantidad} uds\nPrecio unit.: ${cop(m.precio_unitario)}\nPago: ${m.metodo_pago==='transfer'?'Transferencia':'Efectivo'}\n──────────────\n*TOTAL: ${cop(m.total)}*\n──────────────\n¡Gracias por su compra!`;
+}
+function shareReciboWA(){ if(!reciboActual)return; window.open('https://wa.me/?text='+encodeURIComponent(reciboTexto()),'_blank','noopener'); }
+async function copyRecibo(){ if(!reciboActual)return; await navigator.clipboard.writeText(reciboTexto()).catch(()=>{}); toast('Recibo copiado','inf'); }
+
 async function delMov(id){ if(!canAdmin()||!confirm('¿Eliminar movimiento y revertir stock?'))return; const { error }=await sb.rpc('eliminar_movimiento',{p_mov_id:id}); if(error){toast(error.message,'err');return;} toast('Movimiento eliminado','suc'); loadProductos(); loadMovs(); }
 
 function openCatsModal(){ if(!canAdmin()){requestAdminUnlock(openCatsModal);return;} $('ncIconGrid').innerHTML=CAT_ICONS.map(ic=>`<button type="button" class="ic-opt ${ncIcon===ic?'sel':''}" onclick="ncIcon='${ic}';openCatsModal()"><i class="fas ${ic}"></i></button>`).join(''); $('catsList').innerHTML=categories.map(c=>`<div class="det-row"><div style="display:flex;align-items:center;gap:9px"><span class="sug-ic" style="background:${c.gradiente};width:32px;height:32px"><i class="fas ${esc(c.icono)}"></i></span><div><strong style="font-size:13px">${esc(c.nombre)}</strong><div style="font-size:10px;color:var(--gray-500)">${products.filter(p=>p.categoria_id===c.id).length} productos</div></div></div>${c.es_base?'<span class="cat-pill">Base</span>':`<button class="act-btn act-del" onclick="delCat('${c.id}')"><i class="fas fa-trash"></i></button>`}</div>`).join(''); $('catsModal').classList.add('show'); }
