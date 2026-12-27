@@ -1133,15 +1133,7 @@ async function loadAllData(){ setSync('busy','Sincronizando...'); await Promise.
 async function loadCats(){ const { data }=await sb.from('categorias').select('*').order('es_base',{ascending:false}).order('nombre'); categories=data||[]; populateCatSelects(); renderProducts(); }
 async function loadProductos(){ const { data }=await sb.from('productos').select('*').order('nombre'); products=data||[]; $('sbProdCnt').textContent=products.length; updateDemoBar(); renderAllViews(); }
 async function loadMovs(){
-  let query;
-  if(canAdmin()){
-    // Admin: ve ventas Y compras, con datos de quién las hizo
-    query=sb.from('v_movimientos_detallados').select('*').order('creado_en',{ascending:false}).limit(500);
-  } else {
-    // Empleado: solo ventas, sin datos de otros vendedores
-    query=sb.from('movimientos').select('*').eq('tipo','sell').order('creado_en',{ascending:false}).limit(500);
-  }
-  const { data, error }=await query;
+  const { data, error }=await sb.from('v_movimientos_detallados').select('*').order('creado_en',{ascending:false}).limit(500);
   if(error){ toast('Error cargando historial: '+error.message,'err'); movs=[]; renderAllViews(); return; }
   movs=data||[]; updateDemoBar(); renderAllViews();
 }
@@ -1418,7 +1410,7 @@ function showRecibo(m){
     <div class="r-row"><span>Recibo No.</span><span>${num}</span></div>
     <div class="r-row"><span>Fecha</span><span>${fmtDate(m.creado_en)}</span></div>
     <div class="r-row"><span>Hora</span><span>${fmtTime(m.creado_en)}</span></div>
-    <div class="r-row"><span>Atendido por</span><span>${esc(perfil?.nombre||'')}</span></div>
+    <div class="r-row"><span>Atendido por</span><span>${esc(m.vendedor_nombre || perfil?.nombre || '')}</span></div>
     <div class="r-sep"></div>
     <div class="r-prod">${esc(m.producto_nombre)}</div>
     <div class="r-row"><span>Código</span><span>${esc(m.producto_codigo||'S/C')}</span></div>
@@ -1467,7 +1459,7 @@ async function buildReciboCanvas(){
   fila(x,'Recibo No.',reciboNumero(),y,W,prim); y+=36;
   fila(x,'Fecha',fmtDate(m.creado_en),y,W); y+=34;
   fila(x,'Hora',fmtTime(m.creado_en),y,W); y+=34;
-  fila(x,'Atendido por',(perfil?.nombre||''),y,W); y+=40;
+  fila(x,'Atendido por',(m.vendedor_nombre || perfil?.nombre || ''),y,W); y+=40;
   linea(x,y,W); y+=44;
   x.fillStyle='#111'; x.font='800 28px Arial'; x.textAlign='left'; x.fillText(m.producto_nombre,28,y,624); y+=44;
   fila(x,'Código',(m.producto_codigo||'S/C'),y,W); y+=38;
