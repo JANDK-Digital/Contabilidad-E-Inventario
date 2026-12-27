@@ -719,12 +719,35 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 
 <div class="modal-ov" id="movModal"><div class="modal-box"><div class="modal-h"><h2 id="mmTitle">Registrar Venta</h2><button class="modal-x" onclick="closeM('movModal')"><i class="fas fa-times"></i></button></div><div class="modal-b">
   <div class="stock-alert" id="mmAlert"></div>
-  <div class="fg"><label class="fl">Producto</label><select class="fs" id="mmProd" onchange="onMovProdChange()"></select></div>
-  <div id="mmInfo" class="hidden" style="background:var(--gray-100);padding:12px;border-radius:11px;margin-bottom:13px;font-size:12px;line-height:1.8"></div>
-  <div class="fg" id="mmPayGrp"><label class="fl">Método de Pago</label><div class="pay-grid"><div class="pay-opt sel cash" onclick="pickPay('cash')"><i class="fas fa-money-bill-wave" style="color:var(--success);font-size:18px"></i><div><strong style="font-size:13px;display:block">Efectivo</strong><span style="font-size:10px;color:var(--gray-500)">Pago en caja</span></div></div><div class="pay-opt tr" onclick="pickPay('transfer')"><i class="fas fa-university" style="color:#0984E3;font-size:18px"></i><div><strong style="font-size:13px;display:block">Transferencia</strong><span style="font-size:10px;color:var(--gray-500)">Nequi / Banco</span></div></div></div></div>
-  <div class="frow"><div class="fg"><label class="fl">Cantidad</label><input type="number" class="fi" id="mmQty" min="1" value="1" oninput="updateMovTotal()"></div><div class="fg"><label class="fl">Precio Unit. (COP) <i class="fas fa-lock" id="mmLockIc" style="color:var(--gray-500)"></i></label><input class="fi ro" id="mmPriceDisp" readonly oninput="onBuyPriceIn(this)"><input type="hidden" id="mmPrice" value="0"></div></div>
+  <div id="ventaBuyFields">
+    <div class="fg"><label class="fl">Producto</label><select class="fs" id="mmProd" onchange="onMovProdChange()"></select></div>
+    <div id="mmInfo" class="hidden" style="background:var(--gray-100);padding:12px;border-radius:11px;margin-bottom:13px;font-size:12px;line-height:1.8"></div>
+  </div>
+  <div id="ventaCartFields" style="display:none">
+    <div class="fg"><label class="fl">Agregar producto al carrito</label>
+      <div style="display:flex;gap:8px">
+        <select class="fs" id="cartProd" onchange="onCartProdChange()" style="flex:1"></select>
+        <input type="number" class="fi" id="cartQty" min="1" value="1" style="width:74px;flex-shrink:0;text-align:center" title="Cantidad">
+        <button class="btn btn-suc" onclick="addToCart()" style="width:56px;padding:0;flex-shrink:0"><i class="fas fa-plus"></i></button>
+      </div>
+    </div>
+    <div id="cartInfo" style="display:none;background:var(--gray-100);padding:10px 12px;border-radius:11px;margin-bottom:10px;font-size:12px;line-height:1.7"></div>
+    <div class="fg"><label class="fl">🛒 Carrito (<span id="cartCount">0</span>)</label>
+      <div id="cartList" style="background:var(--gray-100);border-radius:12px;padding:6px;max-height:200px;overflow-y:auto"><div style="padding:16px;text-align:center;color:var(--gray-500);font-size:12px">Agrega productos con el botón +</div></div>
+    </div>
+  </div>
+  <div class="fg" id="paymentMethodGroup"><label class="fl">Método de Pago</label>
+    <div class="pay-grid">
+      <div class="pay-opt sel cash" onclick="pickPay('cash')"><i class="fas fa-money-bill-wave" style="color:var(--success);font-size:18px"></i><div><strong style="font-size:13px;display:block">Efectivo</strong><span style="font-size:10px;color:var(--gray-500)">Pago en caja</span></div></div>
+      <div class="pay-opt tr" onclick="pickPay('transfer')"><i class="fas fa-university" style="color:#0984E3;font-size:18px"></i><div><strong style="font-size:13px;display:block">Transferencia</strong><span style="font-size:10px;color:var(--gray-500)">Nequi / Banco</span></div></div>
+    </div>
+  </div>
+  <div class="fg" id="buyPriceGrp" style="display:none"><label class="fl">Precio Unit. de Compra (COP)</label><input type="number" class="fi" id="mmPrice" min="0" step="100" placeholder="0"></div>
   <div class="fg"><label class="fl">Notas</label><textarea class="ft" id="mmNotes" placeholder="Opcional..."></textarea></div>
-  <div style="background:var(--grad-primary);color:var(--on-primary);padding:18px;border-radius:13px;text-align:center"><div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:1px">Total (COP) · Hora exacta del servidor</div><div id="mmTotal" style="font-size:30px;font-weight:800;margin-top:4px">$0</div></div>
+  <div style="background:var(--grad-primary);color:var(--on-primary);padding:18px;border-radius:13px;text-align:center">
+    <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:1px" id="mmTotalLbl">Total (COP) · Hora exacta del servidor</div>
+    <div id="mmTotal" style="font-size:30px;font-weight:800;margin-top:4px">$0</div>
+  </div>
   <div class="btn-grp"><button class="btn btn-out" onclick="closeM('movModal')">Cancelar</button><button class="btn btn-suc" id="mmSaveBtn" onclick="saveMov()"><i class="fas fa-check"></i> Registrar</button></div>
 </div></div></div>
 
@@ -777,6 +800,7 @@ let sb=null, user=null, perfil=null, negocio=null, isAccountAdmin=false, adminUn
 let invite=null, categories=[], products=[], movs=[], team=[], channels=[];
 let authTab='login', regRole='store', curTab='panels', prodFilter='all', catFilter='all', movFilter='all';
 let movType='sell', payMethod='cash', ncIcon=CAT_ICONS[0], deferredPrompt=null, pendingAction=null, suppressAuthBoot=false;
+let carrito=[];
 let draftBrand={nombre:'MiNegocio',subtitulo:'Contabilidad & Stock',logo_tipo:'icon',logo_icono:'fa-store',logo_url:'',tema:{themeId:'purple',customColor:'#6C5CE7',sidebarStyle:'dark',bgStyle:'neutral'}};
 
 const canAdmin = () => isAccountAdmin && adminUnlocked;
@@ -1141,9 +1165,20 @@ async function loadAllData(){ setSync('busy','Sincronizando...'); await Promise.
 async function loadCats(){ const { data }=await sb.from('categorias').select('*').order('es_base',{ascending:false}).order('nombre'); categories=data||[]; populateCatSelects(); renderProducts(); }
 async function loadProductos(){ const { data }=await sb.from('productos').select('*').order('nombre'); products=data||[]; $('sbProdCnt').textContent=products.length; updateDemoBar(); renderAllViews(); }
 async function loadMovs(){
-  const { data, error }=await sb.from('movimientos').select('*').order('creado_en',{ascending:false}).limit(500);
-  if(error){ toast('Error cargando historial: '+error.message,'err'); movs=[]; renderAllViews(); return; }
-  movs=data||[]; updateDemoBar(); renderAllViews();
+  let ventas=[],items=[];
+  try{
+    const [{data:vs},{data:its},{data:ms}]=await Promise.all([
+      sb.from('ventas').select('*').order('creado_en',{ascending:false}).limit(300),
+      sb.from('venta_items').select('*'),
+      sb.from('movimientos').select('*').order('creado_en',{ascending:false}).limit(300)
+    ]);
+    ventas=vs||[]; items=its||[];
+    const multi=ventas.map(v=>({...v, tipo:'sell', es_demo:false, _items:items.filter(i=>i.venta_id===v.id)}));
+    const antiguas=(ms||[]).filter(m=>m.tipo==='sell').map(m=>({...m,_items:[{producto_nombre:m.producto_nombre,producto_codigo:m.producto_codigo,cantidad:m.cantidad,precio_unitario:m.precio_unitario,subtotal:m.total}], total:m.total}));
+    const compras=(ms||[]).filter(m=>m.tipo==='buy');
+    movs=[...multi,...antiguas,...compras].sort((a,b)=>new Date(b.creado_en)-new Date(a.creado_en));
+  }catch(e){ movs=[]; }
+  updateDemoBar(); renderAllViews();
 }
 async function loadAdminExtras(){
   if(!canAdmin()) return;
@@ -1264,20 +1299,19 @@ function prodCardHTML(p){
 }
 function movCardHTML(m){
   const isS=m.tipo==='sell', adm=canAdmin();
+  const nItems=(m._items&&m._items.length)||0;
   const pay=isS?`<span class="pay-pill ${m.metodo_pago==='transfer'?'pay-tr':'pay-cash'}"><i class="fas ${m.metodo_pago==='transfer'?'fa-university':'fa-money-bill-wave'}"></i> ${m.metodo_pago==='transfer'?'Transferencia':'Efectivo'}</span>`:'';
-  // Para el ADMIN: tarjeta clicable que abre el detalle completo
-  const clickAdm = adm ? `onclick="verDetalleVenta('${m.id}')"` : '';
-  return `<div class="sale-card ${isS?'':'buy'}" ${clickAdm} style="${adm?'cursor:pointer':''}">
+  return `<div class="sale-card ${isS?'':'buy'}" ${adm?`onclick="verDetalleVenta('${m.id}')"`:''} style="${adm?'cursor:pointer':''}">
     <div class="sale-hdr">
       <div><span class="sale-type ${isS?'sell':'buy'}">${isS?'💰 Venta':'🛒 Compra'}</span>${m.es_demo?' <span style="font-size:8px;background:#FFF3E0;color:#E67E22;padding:2px 6px;border-radius:5px;font-weight:700">EJ</span>':''}</div>
       <div class="sale-dt"><span class="sale-date">${fmtDate(m.creado_en)}</span><span class="sale-time"><i class="fas fa-clock"></i> ${fmtTime(m.creado_en)}</span></div>
     </div>
-    ${adm && isS && m.vendedor_nombre ? `<div style="font-size:11px;font-weight:700;color:var(--primary);margin-bottom:6px;display:flex;align-items:center;gap:5px"><i class="fas fa-user-tag"></i> ${esc(m.vendedor_nombre)}${m.vendedor_rol==='admin'?' <span class="cat-pill" style="margin:0;padding:1px 6px;font-size:8px">Admin</span>':' <span class="cat-pill" style="margin:0;padding:1px 6px;font-size:8px">Empleado</span>'}</div>`:''}
-    <div class="sale-name">${esc(m.producto_nombre)}</div>
-    <div class="sale-meta"><span>#${esc(m.producto_codigo||'S/C')}</span><span><b>${m.cantidad}</b> uds</span><span>${cop(m.precio_unitario)}/ud</span></div>
+    ${adm&&isS&&m.vendedor_nombre?`<div style="font-size:11px;font-weight:700;color:var(--primary);margin-bottom:6px"><i class="fas fa-user-tag"></i> ${esc(m.vendedor_nombre)}</div>`:''}
+    <div class="sale-name">${isS?(nItems>1?`${nItems} productos · ${m._items.reduce((s,i)=>s+i.cantidad,0)} uds`:esc(m._items?.[0]?.producto_nombre||m.producto_nombre||'Venta')):esc(m.producto_nombre)}</div>
+    ${isS&&nItems>1?`<div style="font-size:11px;color:var(--gray-500);margin-bottom:4px">${m._items.slice(0,3).map(i=>esc(i.producto_nombre)+' ×'+i.cantidad).join(', ')}${nItems>3?'…':''}</div>`:''}
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:4px">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${pay}${isS?`<button class="act-btn act-edit" style="width:28px;height:28px" onclick="event.stopPropagation();reimprimir('${m.id}')" title="Ver recibo"><i class="fas fa-receipt"></i></button>`:''}</div>
-      ${adm?`<button class="act-btn act-del" style="width:28px;height:28px" onclick="event.stopPropagation();delMov('${m.id}')" title="Eliminar y revertir stock"><i class="fas fa-trash"></i></button>`:''}
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${pay}${isS?`<button class="act-btn act-edit" style="width:28px;height:28px" onclick="event.stopPropagation();reimprimir('${m.id}')" title="Recibo"><i class="fas fa-receipt"></i></button>`:''}</div>
+      ${adm?`<button class="act-btn act-del" style="width:28px;height:28px" onclick="event.stopPropagation();delMov('${m.id}')" title="Eliminar"><i class="fas fa-trash"></i></button>`:''}
     </div>
     <div class="sale-tot"><span style="font-size:11px;color:var(--gray-500);font-weight:500">Total</span><span style="color:${isS?'var(--success)':'#E67E22'}">${isS?'+':'−'}${cop(m.total)}</span></div>
   </div>`;
@@ -1294,6 +1328,7 @@ function verDetalleVenta(id){
     <span style="font-size:13px;font-weight:700;color:${col||'var(--dark)'};text-align:right">${val}</span>
   </div>`;
   const num=reciboNumero(m);
+  const its=m._items||[];
   $('detalleBody').innerHTML=`
     <div style="background:var(--grad-primary);color:var(--on-primary);padding:16px;border-radius:14px;text-align:center;margin-bottom:14px">
       <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:1px">${isS?'Venta':'Compra'} ${num}</div>
@@ -1311,10 +1346,8 @@ function verDetalleVenta(id){
     </div>
     <div style="background:var(--gray-100);border-radius:12px;padding:6px 14px;margin-bottom:12px">
       <div style="font-size:11px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:.5px;padding:8px 0 4px">📦 Datos del producto</div>
-      ${fila('fa-box','Producto',esc(m.producto_nombre))}
-      ${fila('fa-hashtag','Código',esc(m.producto_codigo||'S/C'))}
-      ${fila('fa-cubes','Unidades vendidas',m.cantidad+' uds','var(--primary)')}
-      ${fila('fa-tag','Precio unitario',cop(m.precio_unitario))}
+            ${its.length>1?`<div style="font-size:11px;font-weight:700;color:var(--primary);padding:4px 0">${its.length} productos vendidos</div>`:''}
+      ${(its.length?its:[{producto_nombre:m.producto_nombre,producto_codigo:m.producto_codigo,cantidad:m.cantidad,precio_unitario:m.precio_unitario}]).map(i=>fila('fa-box',`${esc(i.producto_nombre)} · ${esc(i.producto_codigo||'S/C')}`,`${i.cantidad} × ${cop(i.precio_unitario)}`)).join('')}
       ${fila('fa-calculator','Subtotal (= Total)',cop(m.total))}
     </div>
     <div style="background:var(--gray-100);border-radius:12px;padding:6px 14px;margin-bottom:12px">
@@ -1402,33 +1435,130 @@ function openEditPrices(){ if(!canAdmin()){requestAdminUnlock(openEditPrices);re
 async function updPrice(id,v){ if(!canAdmin())return; const { error }=await sb.from('productos').update({precio:+v||0,actualizado_en:new Date().toISOString()}).eq('id',id); if(error){toast(error.message,'err');return;} toast('Precio actualizado','suc'); loadProductos(); }
 
 function quickSell(id){ openMovModal('sell'); $('mmProd').value=id; onMovProdChange(); }
-function openMovModal(type){ if(type==='buy'&&!canAdmin()){requestAdminUnlock(()=>openMovModal('buy'));return;} movType=type; payMethod='cash'; $('mmTitle').textContent=type==='sell'?'💰 Registrar Venta':'🛒 Registrar Compra'; $('mmPayGrp').classList.toggle('hidden',type!=='sell'); $('mmLockIc').classList.toggle('hidden',type!=='sell'); const pd=$('mmPriceDisp'); pd.readOnly=(type==='sell'); pd.classList.toggle('ro',type==='sell'); $('mmSaveBtn').className='btn '+(type==='sell'?'btn-suc':'btn-pri'); $('mmProd').innerHTML='<option value="">Seleccionar producto...</option>'+products.map(p=>`<option value="${p.id}">${esc(p.nombre)} (${esc(p.codigo||'S/C')}) — ${p.stock<=0?'❌ AGOTADO':'Stock: '+p.stock}</option>`).join(''); $('mmQty').value=1; $('mmPrice').value=0; pd.value='$0'; $('mmNotes').value=''; $('mmInfo').classList.add('hidden'); $('mmAlert').classList.remove('show'); $('mmSaveBtn').disabled=false; $('mmTotal').textContent='$0'; $('movModal').classList.add('show'); }
+// ===== CARRITO DE VENTA MÚLTIPLE =====
+function onCartProdChange(){
+  const p=products.find(x=>x.id===$('cartProd').value);
+  const info=$('cartInfo');
+  if(!p){ info.style.display='none'; return; }
+  info.style.display='block';
+  info.innerHTML=`<b>${esc(p.nombre)}</b> · Stock: <b>${p.stock<=0?'❌ 0 (agotado)':p.stock+' uds'}</b> · Precio: <b>${cop(p.precio)}</b>${p.stock<=0?'<br>⚠️ Agotado: no se puede agregar':''}`;
+}
+function addToCart(){
+  const p=products.find(x=>x.id===$('cartProd').value);
+  const qty=parseInt($('cartQty').value,10)||0;
+  if(!p){ toast('Selecciona un producto','wrn'); return; }
+  if(qty<=0){ toast('Cantidad inválida','wrn'); return; }
+  if(p.stock<=0){ toast(`"${p.nombre}" está agotado`,'err'); return; }
+  const yaEnCarrito=carrito.find(c=>c.producto_id===p.id)?.cantidad||0;
+  if(yaEnCarrito+qty>p.stock){ toast(`Stock insuficiente: pides ${yaEnCarrito+qty} y hay ${p.stock}`,'err'); return; }
+  const ex=carrito.find(c=>c.producto_id===p.id);
+  if(ex){ ex.cantidad+=qty; } else { carrito.push({producto_id:p.id,nombre:p.nombre,codigo:p.codigo||'S/C',precio:Number(p.precio),cantidad:qty,stock_max:p.stock}); }
+  $('cartQty').value=1; renderCart();
+}
+function quitFromCart(pid){ carrito=carrito.filter(c=>c.producto_id!==pid); renderCart(); }
+function renderCart(){
+  const n=carrito.reduce((s,c)=>s+c.cantidad,0);
+  $('cartCount').textContent=n;
+  const tot=carrito.reduce((s,c)=>s+c.precio*c.cantidad,0);
+  $('mmTotal').textContent=cop(tot);
+  $('cartList').innerHTML=carrito.length
+    ? carrito.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:7px 8px;background:#fff;border-radius:9px;margin:4px">
+        <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.nombre)}</div>
+        <div style="font-size:11px;color:var(--gray-500)">${c.cantidad} × ${cop(c.precio)} = <b>${cop(c.cantidad*c.precio)}</b></div></div>
+        <button class="act-btn act-del" style="width:26px;height:26px" onclick="quitFromCart('${c.producto_id}')"><i class="fas fa-trash"></i></button></div>`).join('')
+    : '<div style="padding:16px;text-align:center;color:var(--gray-500);font-size:12px">Agrega productos con el botón +</div>';
+}
+function openMovModal(type){
+  if(type==='buy'&&!canAdmin()){requestAdminUnlock(()=>openMovModal('buy'));return;}
+  movType=type; payMethod='cash'; carrito=[];
+  const esVenta=type==='sell';
+  $('mmTitle').textContent=esVenta?'💰 Nueva Venta (varios productos)':'🛒 Registrar Compra';
+  $('mmSaveBtn').className='btn '+(esVenta?'btn-suc':'btn-pri');
+  $('mmSaveBtn').innerHTML=esVenta?'<i class="fas fa-check"></i> Registrar Venta':'<i class="fas fa-check"></i> Registrar Compra';
+  $('mmSaveBtn').disabled=false;
+  document.querySelectorAll('.pay-opt').forEach(o=>o.classList.remove('sel'));
+  document.querySelector('.pay-opt.cash').classList.add('sel');
+  $('ventaBuyFields').classList.toggle('hidden',esVenta);
+  $('ventaCartFields').style.display=esVenta?'block':'none';
+  $('buyPriceGrp').style.display=esVenta?'none':'block';
+  const opts=products.map(p=>`<option value="${p.id}">${esc(p.nombre)} (${esc(p.codigo||'S/C')}) — ${p.stock<=0?'❌ AGOTADO':'Stock: '+p.stock}</option>`).join('');
+  if(esVenta){
+    $('cartProd').innerHTML='<option value="">Seleccionar producto...</option>'+opts;
+    $('cartInfo').style.display='none'; $('cartQty').value=1; renderCart();
+    $('mmTotalLbl').textContent='Total del carrito (COP) · Hora exacta del servidor';
+  } else {
+    $('mmProd').innerHTML='<option value="">Seleccionar producto...</option>'+opts;
+    $('mmInfo').classList.add('hidden'); $('mmPrice').value='';
+    $('mmTotalLbl').textContent='Total (COP) · Hora exacta del servidor';
+    $('mmTotal').textContent='$0';
+  }
+  $('mmNotes').value=''; $('mmAlert').classList.remove('show');
+  $('movModal').classList.add('show');
+}
 function pickPay(m){ payMethod=m; document.querySelectorAll('.pay-opt').forEach(o=>o.classList.remove('sel')); document.querySelector('.pay-opt.'+(m==='cash'?'cash':'tr')).classList.add('sel'); }
 function onMovProdChange(){ const p=products.find(x=>x.id===$('mmProd').value); if(!p){$('mmInfo').classList.add('hidden');$('mmPrice').value=0;$('mmPriceDisp').value='$0';updateMovTotal();return;} const pr=movType==='sell'?Number(p.precio):Number(p.costo); $('mmPrice').value=pr; $('mmPriceDisp').value=movType==='sell'?cop(pr):pr; $('mmInfo').classList.remove('hidden'); $('mmInfo').innerHTML=`<b>Categoría:</b> ${esc(catMeta(p.categoria_id).nombre)} · <b>Stock:</b> ${p.stock} uds · <b>Precio:</b> ${cop(pr)} COP`; updateMovTotal(); }
 function onBuyPriceIn(el){ if(movType!=='buy')return; $('mmPrice').value=parseFloat(el.value)||0; updateMovTotal(); }
 function updateMovTotal(){ const qty=parseInt($('mmQty').value,10)||0, pr=parseFloat($('mmPrice').value)||0; $('mmTotal').textContent=cop(qty*pr); const p=products.find(x=>x.id===$('mmProd').value), al=$('mmAlert'), btn=$('mmSaveBtn'); if(p&&movType==='sell'&&(p.stock<=0||qty>p.stock)){al.textContent=p.stock<=0?`🚫 "${p.nombre}" está agotado.`:`🚫 Solo quedan ${p.stock} uds.`;al.classList.add('show');btn.disabled=true;}else{al.classList.remove('show');btn.disabled=false;} }
 async function saveMov(){
-  const pid=$('mmProd').value, qty=parseInt($('mmQty').value,10)||0, notes=$('mmNotes').value.trim();
-  if(!pid||qty<=0){toast('Selecciona producto y cantidad','err');return;}
   $('mmSaveBtn').disabled=true;
-  const { data, error }=movType==='sell'
-    ? await sb.rpc('registrar_venta',{p_producto_id:pid,p_cantidad:qty,p_metodo_pago:payMethod,p_notas:notes})
-    : await sb.rpc('registrar_compra',{p_producto_id:pid,p_cantidad:qty,p_precio_unitario:parseFloat($('mmPrice').value)||0,p_notas:notes});
-  $('mmSaveBtn').disabled=false;
-  if(error){toast(error.message,'err');return;}
-  closeM('movModal');
-  loadProductos(); loadMovs();
-  if(movType==='sell'){
-    const { data:mv }=await sb.from('movimientos').select('*').eq('id',data).single();
-    if(mv){ toast('💰 Venta sincronizada · Recibo listo','suc'); showRecibo(mv); }
-    else toast('💰 Venta sincronizada','suc');
-  } else {
-    toast('🛒 Compra sincronizada','suc');
-  }
+  try{
+    if(movType==='sell'){
+      if(!carrito.length){ toast('El carrito está vacío','err'); return; }
+      const items=carrito.map(c=>({producto_id:c.producto_id,cantidad:c.cantidad}));
+      const { data, error }=await sb.rpc('registrar_venta_multiple',{p_items:items,p_metodo_pago:payMethod,p_notas:$('mmNotes').value.trim()});
+      if(error){ toast(error.message,'err'); return; }
+      closeM('movModal');
+      loadProductos(); loadMovs();
+      const { data:v }=await sb.from('ventas').select('*').eq('id',data).single();
+      if(v){ toast(`💰 Venta ${reciboNumero(v)} registrada`,'suc'); showReciboVenta(v); }
+      else toast('💰 Venta registrada','suc');
+    } else {
+      const pid=$('mmProd').value, qty=parseInt($('mmQty')?.value,10)||parseInt($('cartQty').value,10)||0;
+      const price=parseFloat($('mmPrice').value)||0;
+      if(!pid||qty<=0||price<0){ toast('Completa producto, cantidad y precio','err'); return; }
+      const { error }=await sb.rpc('registrar_compra',{p_producto_id:pid,p_cantidad:qty,p_precio_unitario:price,p_notas:$('mmNotes').value.trim()});
+      if(error){ toast(error.message,'err'); return; }
+      closeM('movModal');
+      toast('🛒 Compra sincronizada','suc'); loadProductos(); loadMovs();
+    }
+  } finally { $('mmSaveBtn').disabled=false; }
 }
 // ===== RECIBO DE VENTA (IMAGEN HD) =====
 let reciboActual=null;
+function reciboFilasHTML(items){
+  return items.map(i=>`<div style="padding:4px 0;border-bottom:1px dotted #ccc">
+    <div style="font-size:13px;font-weight:700">${esc(i.producto_nombre)}</div>
+    <div class="r-row" style="margin:2px 0"><span>${i.cantidad} × ${cop(i.precio_unitario)}</span><span>${cop(i.subtotal)}</span></div>
+  </div>`).join('');
+}
+function reciboData(m){ return {num:reciboNumero(m),items:(m._items||[]),vend:m.vendedor_nombre||perfil?.nombre||'—'}; }
+function showReciboVenta(v){
+  reciboActual={...v,_items:v._items||[],tipo:'sell'};
+  if($('waNumber')) $('waNumber').value='';
+  const b=draftBrand, d=reciboData(v);
+  const infoT=[b.direccion?esc(b.direccion):'',b.telefono?'Tel: '+esc(b.telefono):'',b.nit?'NIT: '+esc(b.nit):''].filter(Boolean).join(' · ');
+  $('reciboBody').innerHTML=`<div class="receipt">
+    <div class="r-logo">${b.logo_tipo==='image'&&b.logo_url?`<img src="${esc(b.logo_url)}">`:`<i class="fas ${esc(b.logo_icono||'fa-store')}"></i>`}</div>
+    <div class="r-center r-store">${esc(b.nombre)}</div>
+    <div class="r-center r-sub">${esc(b.subtitulo||'')}</div>
+    ${infoT?`<div class="r-center r-sub" style="margin-top:3px">${infoT}</div>`:''}
+    <div class="r-sep"></div>
+    <div class="r-row"><span>Recibo No.</span><span>${d.num}</span></div>
+    <div class="r-row"><span>Fecha</span><span>${fmtDate(v.creado_en)}</span></div>
+    <div class="r-row"><span>Hora</span><span>${fmtTime(v.creado_en)}</span></div>
+    <div class="r-row"><span>Atendido por</span><span>${esc(d.vend)}</span></div>
+    <div class="r-sep"></div>
+    ${reciboFilasHTML(d.items)}
+    ${v.notas?`<div class="r-row" style="margin-top:6px"><span>Nota</span><span>${esc(v.notas)}</span></div>`:''}
+    <div class="r-sep"></div>
+    <div class="r-row r-total"><span>TOTAL (${d.items.reduce((s,i)=>s+i.cantidad,0)} uds)</span><span class="r-big">${cop(v.total)}</span></div>
+    <div class="r-sep"></div>
+    <div class="r-foot">¡Gracias por su compra!<br>Comprobante de transacción</div>
+  </div>`;
+  $('reciboModal').classList.add('show');
+}
 function showRecibo(m){
+  if(m&&m.tipo==='sell'&&(m._items||m.numero_recibo)) return showReciboVenta(m);
   reciboActual=m; if($('waNumber')) $('waNumber').value='';
   const b=draftBrand, num=reciboNumero(m);
   const infoT=[b.direccion?esc(b.direccion):'',b.telefono?'Tel: '+esc(b.telefono):'',b.nit?'NIT: '+esc(b.nit):''].filter(Boolean).join(' · ');
@@ -1474,11 +1604,13 @@ function fila(ctx,lbl,val,y,W,col){ ctx.fillStyle='#666'; ctx.font='500 21px Ari
 function loadImage(url){ return new Promise(res=>{ if(!url)return res(null); const i=new Image(); i.crossOrigin='anonymous'; i.onload=()=>res(i); i.onerror=()=>res(null); i.src=url; }); }
 async function buildReciboCanvas(){
   const m=reciboActual; if(!m) return null;
+  const items=(m._items&&m._items.length)?m._items:[{producto_nombre:m.producto_nombre,producto_codigo:m.producto_codigo,cantidad:m.cantidad,precio_unitario:m.precio_unitario,subtotal:m.total}];
   const b=draftBrand, W=680, S=2.5;
   const prim=(getComputedStyle(document.documentElement).getPropertyValue('--primary')||'#6C5CE7').trim();
-  const c=document.createElement('canvas'); c.width=W*S; c.height=1100*S;
+  const H=780+items.length*110;
+  const c=document.createElement('canvas'); c.width=W*S; c.height=H*S;
   const x=c.getContext('2d'); x.scale(S,S);
-  x.fillStyle='#ffffff'; x.fillRect(0,0,W,1100);
+  x.fillStyle='#ffffff'; x.fillRect(0,0,W,H);
   let y=52;
   const logo=await loadImage(b.logo_tipo==='image'&&b.logo_url?b.logo_url:null);
   x.save(); rr(x,(W-96)/2,y,96,96,20); x.clip();
@@ -1496,21 +1628,23 @@ async function buildReciboCanvas(){
   fila(x,'Recibo No.',reciboNumero(m),y,W,prim); y+=36;
   fila(x,'Fecha',fmtDate(m.creado_en),y,W); y+=34;
   fila(x,'Hora',fmtTime(m.creado_en),y,W); y+=34;
-  fila(x,'Atendido por',(m.vendedor_nombre || perfil?.nombre || '—'),y,W); y+=40;
+  fila(x,'Atendido por',(m.vendedor_nombre||perfil?.nombre||'—'),y,W); y+=40;
   linea(x,y,W); y+=44;
-  x.fillStyle='#111'; x.font='800 28px Arial'; x.textAlign='left'; x.fillText(m.producto_nombre,28,y,624); y+=44;
-  fila(x,'Código',(m.producto_codigo||'S/C'),y,W); y+=38;
-  fila(x,'Cantidad',m.cantidad+' uds',y,W); y+=36;
-  fila(x,'Precio unitario',cop(m.precio_unitario),y,W); y+=36;
-  fila(x,'Método de pago',m.metodo_pago==='transfer'?'Transferencia':'Efectivo',y,W); y+=38;
-  if(m.notas){ fila(x,'Nota',String(m.notas).slice(0,26),y,W); y+=36; }
+  // Cada producto del carrito
+  items.forEach(i=>{
+    x.fillStyle='#111'; x.font='800 24px Arial'; x.textAlign='left';
+    const nm=String(i.producto_nombre).length>34?String(i.producto_nombre).slice(0,33)+'…':String(i.producto_nombre);
+    x.fillText(nm,28,y,624); y+=34;
+    fila(x,`${i.cantidad} × ${cop(i.precio_unitario)}`,cop(i.subtotal),y,W); y+=44;
+  });
+  if(m.notas){ linea(x,y,W); y+=30; fila(x,'Nota',String(m.notas).slice(0,26),y,W); y+=38; }
   linea(x,y,W); y+=52;
-  x.fillStyle='#666'; x.font='700 24px Arial'; x.textAlign='left'; x.fillText('TOTAL',28,y);
+  const tuds=items.reduce((s,i)=>s+i.cantidad,0);
+  x.fillStyle='#666'; x.font='700 22px Arial'; x.textAlign='left'; x.fillText(`TOTAL (${tuds} uds)`,28,y);
   x.fillStyle=prim; x.font='800 46px Arial'; x.textAlign='right'; x.fillText(cop(m.total),W-28,y+4); y+=66;
   linea(x,y,W); y+=44;
   x.fillStyle='#555'; x.font='400 19px Arial'; x.textAlign='center';
-  x.fillText('¡Gracias por su compra!',W/2,y); y+=28;
-  x.fillText('Comprobante de transacción',W/2,y);
+  x.fillText('¡Gracias por su compra!',W/2,y);
   return c;
 }
 async function buildReciboFile(){
