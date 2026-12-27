@@ -1434,7 +1434,34 @@ async function quickAdj(delta){ if(!canAdmin())return; const q=$('stkSearch').va
 function openEditPrices(){ if(!canAdmin()){requestAdminUnlock(openEditPrices);return;} $('pricesList').innerHTML=products.map(p=>`<div class="det-row" style="gap:10px"><div style="min-width:0"><strong style="font-size:13px">${esc(p.nombre)}</strong><div style="font-size:11px;color:var(--gray-500)">Stock: ${p.stock}</div></div><input type="number" class="fi" style="width:120px;text-align:right;font-weight:700" value="${p.precio}" step="100" min="0" onchange="updPrice('${p.id}',this.value)"></div>`).join('')||'<div class="empty">Sin productos</div>'; $('pricesModal').classList.add('show'); }
 async function updPrice(id,v){ if(!canAdmin())return; const { error }=await sb.from('productos').update({precio:+v||0,actualizado_en:new Date().toISOString()}).eq('id',id); if(error){toast(error.message,'err');return;} toast('Precio actualizado','suc'); loadProductos(); }
 
-function quickSell(id){ openMovModal('sell'); $('mmProd').value=id; onMovProdChange(); }
+function quickSell(id){
+  openSaleCart();
+  // Precargar el producto tocado como selección activa
+  setTimeout(()=>{
+    $('cartProd').value=id;
+    onCartProdChange();
+    $('cartQty').focus();
+  },150);
+}
+function openSaleCart(){
+  movType='sell'; payMethod='cash'; carrito=[];
+  $('mmTitle').textContent='💰 Nueva Venta (varios productos)';
+  $('mmSaveBtn').className='btn btn-suc';
+  $('mmSaveBtn').innerHTML='<i class="fas fa-check"></i> Registrar Venta';
+  $('mmSaveBtn').disabled=false;
+  document.querySelectorAll('.pay-opt').forEach(o=>o.classList.remove('sel'));
+  document.querySelector('.pay-opt.cash').classList.add('sel');
+  $('ventaBuyFields').classList.add('hidden');
+  $('ventaCartFields').style.display='block';
+  $('buyPriceGrp').style.display='none';
+  $('cartProd').innerHTML='<option value="">Buscar producto...</option>'+products.map(p=>`<option value="${p.id}">${esc(p.nombre)} (${esc(p.codigo||'S/C')}) — ${p.stock<=0?'❌ AGOTADO':'Stock: '+p.stock}</option>`).join('');
+  $('cartProd').value=''; $('cartQty').value=1; $('cartInfo').style.display='none';
+  renderCart();
+  $('mmNotes').value=''; $('mmAlert').classList.remove('show');
+  $('mmTotalLbl').textContent='Total del carrito (COP) · Hora exacta del servidor';
+  $('mmTotal').textContent='$0';
+  $('movModal').classList.add('show');
+}
 // ===== CARRITO DE VENTA MÚLTIPLE =====
 function onCartProdChange(){
   const p=products.find(x=>x.id===$('cartProd').value);
@@ -1453,9 +1480,13 @@ function addToCart(){
   if(ya+qty>p.stock){ toast(`Stock insuficiente: pides ${ya+qty} y hay ${p.stock}`,'err'); return; }
   const ex=carrito.find(c=>c.producto_id===p.id);
   if(ex){ ex.cantidad+=qty; } else { carrito.push({producto_id:p.id,nombre:p.nombre,codigo:p.codigo||'S/C',precio:Number(p.precio),cantidad:qty,stock_max:p.stock}); }
-  $('cartQty').value=1;
   renderCart();
-  toast(`✅ ${p.nombre} ×${qty} agregado al carrito`,'suc');
+  toast(`✅ ${p.nombre} ×${qty} agregado. Selecciona el siguiente`,'suc');
+  // Reiniciar la fila de captura para el siguiente producto
+  $('cartProd').value='';
+  $('cartQty').value=1;
+  $('cartInfo').style.display='none';
+  $('cartProd').focus();
 }
 function quitFromCart(pid){ carrito=carrito.filter(c=>c.producto_id!==pid); renderCart(); }
 function renderCart(){
