@@ -1390,7 +1390,7 @@ async function saveMov(){
   closeM('movModal');
   loadProductos(); loadMovs();
   if(movType==='sell'){
-    const { data:mv }=await sb.from('movimientos').select('*').eq('id',data).single();
+    const { data:mv }=await sb.from('v_movimientos_detallados').select('*').eq('id',data).single();
     if(mv){ toast('💰 Venta sincronizada · Recibo listo','suc'); showRecibo(mv); }
     else toast('💰 Venta sincronizada','suc');
   } else {
@@ -1410,7 +1410,7 @@ function showRecibo(m){
     <div class="r-row"><span>Recibo No.</span><span>${num}</span></div>
     <div class="r-row"><span>Fecha</span><span>${fmtDate(m.creado_en)}</span></div>
     <div class="r-row"><span>Hora</span><span>${fmtTime(m.creado_en)}</span></div>
-    <div class="r-row"><span>Atendido por</span><span>${esc(m.vendedor_nombre || perfil?.nombre || '')}</span></div>
+    <div class="r-row"><span>Atendido por</span><span>${esc(m.vendedor_nombre || perfil?.nombre || '—')}</span></div>
     <div class="r-sep"></div>
     <div class="r-prod">${esc(m.producto_nombre)}</div>
     <div class="r-row"><span>Código</span><span>${esc(m.producto_codigo||'S/C')}</span></div>
@@ -1459,7 +1459,7 @@ async function buildReciboCanvas(){
   fila(x,'Recibo No.',reciboNumero(),y,W,prim); y+=36;
   fila(x,'Fecha',fmtDate(m.creado_en),y,W); y+=34;
   fila(x,'Hora',fmtTime(m.creado_en),y,W); y+=34;
-  fila(x,'Atendido por',(m.vendedor_nombre || perfil?.nombre || ''),y,W); y+=40;
+  fila(x,'Atendido por',(m.vendedor_nombre || perfil?.nombre || '—'),y,W); y+=40;
   linea(x,y,W); y+=44;
   x.fillStyle='#111'; x.font='800 28px Arial'; x.textAlign='left'; x.fillText(m.producto_nombre,28,y,624); y+=44;
   fila(x,'Código',(m.producto_codigo||'S/C'),y,W); y+=38;
