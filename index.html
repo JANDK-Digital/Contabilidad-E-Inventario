@@ -1449,11 +1449,13 @@ function addToCart(){
   if(!p){ toast('Selecciona un producto','wrn'); return; }
   if(qty<=0){ toast('Cantidad inválida','wrn'); return; }
   if(p.stock<=0){ toast(`"${p.nombre}" está agotado`,'err'); return; }
-  const yaEnCarrito=carrito.find(c=>c.producto_id===p.id)?.cantidad||0;
-  if(yaEnCarrito+qty>p.stock){ toast(`Stock insuficiente: pides ${yaEnCarrito+qty} y hay ${p.stock}`,'err'); return; }
+  const ya=carrito.find(c=>c.producto_id===p.id)?.cantidad||0;
+  if(ya+qty>p.stock){ toast(`Stock insuficiente: pides ${ya+qty} y hay ${p.stock}`,'err'); return; }
   const ex=carrito.find(c=>c.producto_id===p.id);
   if(ex){ ex.cantidad+=qty; } else { carrito.push({producto_id:p.id,nombre:p.nombre,codigo:p.codigo||'S/C',precio:Number(p.precio),cantidad:qty,stock_max:p.stock}); }
-  $('cartQty').value=1; renderCart();
+  $('cartQty').value=1;
+  renderCart();
+  toast(`✅ ${p.nombre} ×${qty} agregado al carrito`,'suc');
 }
 function quitFromCart(pid){ carrito=carrito.filter(c=>c.producto_id!==pid); renderCart(); }
 function renderCart(){
@@ -1507,15 +1509,21 @@ async function saveMov(){
       const items=carrito.map(c=>({producto_id:c.producto_id,cantidad:c.cantidad}));
       const { data, error }=await sb.rpc('registrar_venta_multiple',{p_items:items,p_metodo_pago:payMethod,p_notas:$('mmNotes').value.trim()});
       if(error){ toast(error.message,'err'); return; }
+      // Traer la venta CON sus líneas para el recibo inmediato
+      const [{ data:v },{ data:its }] = await Promise.all([
+        sb.from('ventas').select('*').eq('id',data).single(),
+        sb.from('venta_items').select('*').eq('venta_id',data)
+      ]);
       closeM('movModal');
+      carrito=[]; // limpiar carrito tras registrar
       loadProductos(); loadMovs();
-      const { data:v }=await sb.from('ventas').select('*').eq('id',data).single();
-      if(v){ toast(`💰 Venta ${reciboNumero(v)} registrada`,'suc'); showReciboVenta(v); }
+      if(v){ v._items=its||[]; toast(`💰 Venta ${reciboNumero(v)} registrada`,'suc'); showReciboVenta(v); }
       else toast('💰 Venta registrada','suc');
     } else {
-      const pid=$('mmProd').value, qty=parseInt($('mmQty')?.value,10)||parseInt($('cartQty').value,10)||0;
+      const pid=$('mmProd').value;
+      const qty=parseInt($('cartQty').value,10)||0;
       const price=parseFloat($('mmPrice').value)||0;
-      if(!pid||qty<=0||price<0){ toast('Completa producto, cantidad y precio','err'); return; }
+      if(!pid||qty<=0){ toast('Completa producto y cantidad','err'); return; }
       const { error }=await sb.rpc('registrar_compra',{p_producto_id:pid,p_cantidad:qty,p_precio_unitario:price,p_notas:$('mmNotes').value.trim()});
       if(error){ toast(error.message,'err'); return; }
       closeM('movModal');
