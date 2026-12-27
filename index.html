@@ -732,7 +732,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
       </div>
     </div>
     <div id="cartInfo" style="display:none;background:var(--gray-100);padding:10px 12px;border-radius:11px;margin-bottom:10px;font-size:12px;line-height:1.7"></div>
-    <div class="fg"><label class="fl">🛒 Carrito (<span id="cartCount">0</span>)</label>
+    <div class="fg"><label class="fl" style="justify-content:space-between">🛒 Carrito (<span id="cartCount">0</span>) <button type="button" class="act-btn act-del" style="width:26px;height:26px" onclick="carrito=[];renderCart()" title="Vaciar carrito"><i class="fas fa-trash"></i></button></label>
       <div id="cartList" style="background:var(--gray-100);border-radius:12px;padding:6px;max-height:200px;overflow-y:auto"><div style="padding:16px;text-align:center;color:var(--gray-500);font-size:12px">Agrega productos con el botón +</div></div>
     </div>
   </div>
@@ -1444,17 +1444,18 @@ function openEditPrices(){ if(!canAdmin()){requestAdminUnlock(openEditPrices);re
 async function updPrice(id,v){ if(!canAdmin())return; const { error }=await sb.from('productos').update({precio:+v||0,actualizado_en:new Date().toISOString()}).eq('id',id); if(error){toast(error.message,'err');return;} toast('Precio actualizado','suc'); loadProductos(); }
 
 function quickSell(id){
-  openSaleCart();
-  // Precargar el producto tocado como selección activa
+  abrirModalVenta();  // conserva el carrito si ya estaba abierto
   setTimeout(()=>{
     $('cartProd').value=id;
     onCartProdChange();
     $('cartQty').focus();
   },150);
 }
-function openSaleCart(){
-  movType='sell'; payMethod='cash'; carrito=[];
-  $('mmTitle').textContent='💰 Nueva Venta (varios productos)';
+function abrirModalVenta(){
+  movType='sell'; payMethod='cash';
+  if(!carritoAbierto) carrito=[];   // solo nuevo carrito si NO hay uno abierto
+  carritoAbierto=true;
+  $('mmTitle').textContent=`🛒 Carrito (${carrito.reduce((s,c)=>s+c.cantidad,0)} uds)`;
   $('mmSaveBtn').className='btn btn-suc';
   $('mmSaveBtn').innerHTML='<i class="fas fa-check"></i> Registrar Venta';
   $('mmSaveBtn').disabled=false;
@@ -1463,16 +1464,16 @@ function openSaleCart(){
   $('ventaBuyFields').classList.add('hidden');
   $('ventaCartFields').style.display='block';
   $('buyPriceGrp').style.display='none';
+  $('ventaBtnsGrp').style.display='flex';
+  $('compraBtnsGrp').style.display='none';
   $('cartProd').innerHTML='<option value="">Buscar producto...</option>'+products.map(p=>`<option value="${p.id}">${esc(p.nombre)} (${esc(p.codigo||'S/C')}) — ${p.stock<=0?'❌ AGOTADO':'Stock: '+p.stock}</option>`).join('');
   $('cartProd').value=''; $('cartQty').value=1; $('cartInfo').style.display='none';
   renderCart();
-  $('mmNotes').value=''; $('mmAlert').classList.remove('show');
-  $('mmTotalLbl').textContent='Total del carrito (COP) · Hora exacta del servidor';
-  $('mmTotal').textContent='$0';
-  $('ventaBtnsGrp').style.display='flex';
-  $('compraBtnsGrp').style.display='none';
+  $('mmAlert').classList.remove('show');
+  $('mmTotalLbl').textContent='Total del carrito (COP)';
   $('movModal').classList.add('show');
 }
+function openSaleCart(){ abrirModalVenta(); }
 // ===== CARRITO DE VENTA MÚLTIPLE =====
 function onCartProdChange(){
   const p=products.find(x=>x.id===$('cartProd').value);
@@ -1506,23 +1507,6 @@ function seguirComprando(){
   actualizarBarraCarrito();
   toast(`🛒 Carrito con ${carrito.reduce((s,c)=>s+c.cantidad,0)} uds · sigue tocando "vender" en cada producto`,'inf');
 }
-// Abrir el modal de nuevo con el carrito que ya traes
-function volverAlCarrito(){
-  movType='sell'; payMethod='cash';
-  $('mmTitle').textContent=`🛒 Carrito (${carrito.reduce((s,c)=>s+c.cantidad,0)} uds)`;
-  $('mmSaveBtn').className='btn btn-suc';
-  $('mmSaveBtn').innerHTML='<i class="fas fa-check"></i> Registrar Venta';
-  $('mmSaveBtn').disabled=false;
-  $('ventaBuyFields').classList.add('hidden');
-  $('ventaCartFields').style.display='block';
-  $('buyPriceGrp').style.display='none';
-  $('cartProd').innerHTML='<option value="">Buscar producto...</option>'+products.map(p=>`<option value="${p.id}">${esc(p.nombre)} (${esc(p.codigo||'S/C')}) — ${p.stock<=0?'❌ AGOTADO':'Stock: '+p.stock}</option>`).join('');
-  $('cartProd').value=''; $('cartQty').value=1; $('cartInfo').style.display='none';
-  renderCart();
-  $('mmNotes').value=$('mmNotes').value||'';
-  $('mmTotalLbl').textContent='Total del carrito (COP)';
-  $('movModal').classList.add('show');
-}
 // Barra flotante inferior que muestra el carrito mientras navegas por productos
 function actualizarBarraCarrito(){
   let bar=$('cartFloatBar');
@@ -1536,7 +1520,7 @@ function actualizarBarraCarrito(){
     bar=document.createElement('div');
     bar.id='cartFloatBar';
     bar.style.cssText='position:fixed;bottom:0;left:0;right:0;background:var(--grad-success);color:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;z-index:95;box-shadow:0 -4px 20px rgba(0,0,0,.25);cursor:pointer';
-    bar.onclick=volverAlCarrito;
+    bar.onclick=abrirModalVenta;
     document.body.appendChild(bar);
   }
   bar.innerHTML=`<i class="fas fa-shopping-cart" style="font-size:20px"></i>
@@ -1560,6 +1544,7 @@ function renderCart(){
         <div style="font-size:11px;color:var(--gray-500)">${c.cantidad} × ${cop(c.precio)} = <b>${cop(c.cantidad*c.precio)}</b></div></div>
         <button class="act-btn act-del" style="width:26px;height:26px" onclick="quitFromCart('${c.producto_id}')"><i class="fas fa-trash"></i></button></div>`).join('')
     : '<div style="padding:16px;text-align:center;color:var(--gray-500);font-size:12px">Agrega productos con el botón +</div>';
+   actualizarBarraCarrito();
 }
 function openMovModal(type){
   if(type==='buy'&&!canAdmin()){requestAdminUnlock(()=>openMovModal('buy'));return;}
