@@ -748,7 +748,15 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
     <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:1px" id="mmTotalLbl">Total (COP) · Hora exacta del servidor</div>
     <div id="mmTotal" style="font-size:30px;font-weight:800;margin-top:4px">$0</div>
   </div>
-  <div class="btn-grp"><button class="btn btn-out" onclick="closeM('movModal')">Cancelar</button><button class="btn btn-suc" id="mmSaveBtn" onclick="saveMov()"><i class="fas fa-check"></i> Registrar</button></div>
+  <div class="btn-grp" id="ventaBtnsGrp" style="display:none">
+  <button class="btn btn-out" onclick="closeM('movModal')">Cancelar</button>
+  <button class="btn btn-pri" onclick="seguirComprando()"><i class="fas fa-cart-plus"></i> Seguir comprando</button>
+  <button class="btn btn-suc" id="mmSaveBtn" onclick="saveMov()"><i class="fas fa-check"></i> Registrar</button>
+</div>
+<div class="btn-grp" id="compraBtnsGrp">
+  <button class="btn btn-out" onclick="closeM('movModal')">Cancelar</button>
+  <button class="btn btn-suc" onclick="saveMov()"><i class="fas fa-check"></i> Registrar Compra</button>
+</div>
 </div></div></div>
 
 <div class="modal-ov" id="catsModal"><div class="modal-box"><div class="modal-h"><h2>📂 Categorías</h2><button class="modal-x" onclick="closeM('catsModal')"><i class="fas fa-times"></i></button></div><div class="modal-b">
@@ -800,7 +808,7 @@ let sb=null, user=null, perfil=null, negocio=null, isAccountAdmin=false, adminUn
 let invite=null, categories=[], products=[], movs=[], team=[], channels=[];
 let authTab='login', regRole='store', curTab='panels', prodFilter='all', catFilter='all', movFilter='all';
 let movType='sell', payMethod='cash', ncIcon=CAT_ICONS[0], deferredPrompt=null, pendingAction=null, suppressAuthBoot=false;
-let carrito=[];
+let carrito=[], carritoAbierto=false;
 let draftBrand={nombre:'MiNegocio',subtitulo:'Contabilidad & Stock',logo_tipo:'icon',logo_icono:'fa-store',logo_url:'',tema:{themeId:'purple',customColor:'#6C5CE7',sidebarStyle:'dark',bgStyle:'neutral'}};
 
 const canAdmin = () => isAccountAdmin && adminUnlocked;
@@ -1381,6 +1389,7 @@ function renderProducts(forceQ){
   $('prodCnt').textContent=`${list.length} producto${list.length===1?'':'s'}`;
   $('prodTitle').textContent=({all:'Todos',ok:'Disponibles',low:'Stock Bajo',out:'Agotados'})[prodFilter]+(catFilter!=='all'?' · '+catMeta(catFilter).nombre:'');
   $('prodList').innerHTML=list.length?list.map(prodCardHTML).join(''):'<div class="empty">No hay productos con ese filtro</div>';
+  actualizarBarraCarrito();
 }
 function setMovFilter(f,btn){ movFilter=f; document.querySelectorAll('#movFilterTabs .f-tab').forEach(b=>b.classList.remove('active')); if(btn)btn.classList.add('active'); renderSales(); }
 function renderSales(){
@@ -1460,6 +1469,8 @@ function openSaleCart(){
   $('mmNotes').value=''; $('mmAlert').classList.remove('show');
   $('mmTotalLbl').textContent='Total del carrito (COP) · Hora exacta del servidor';
   $('mmTotal').textContent='$0';
+  $('ventaBtnsGrp').style.display='flex';
+  $('compraBtnsGrp').style.display='none';
   $('movModal').classList.add('show');
 }
 // ===== CARRITO DE VENTA MÚLTIPLE =====
@@ -1481,12 +1492,61 @@ function addToCart(){
   const ex=carrito.find(c=>c.producto_id===p.id);
   if(ex){ ex.cantidad+=qty; } else { carrito.push({producto_id:p.id,nombre:p.nombre,codigo:p.codigo||'S/C',precio:Number(p.precio),cantidad:qty,stock_max:p.stock}); }
   renderCart();
-  toast(`✅ ${p.nombre} ×${qty} agregado. Selecciona el siguiente`,'suc');
-  // Reiniciar la fila de captura para el siguiente producto
-  $('cartProd').value='';
-  $('cartQty').value=1;
-  $('cartInfo').style.display='none';
-  $('cartProd').focus();
+  toast(`✅ ${p.nombre} ×${qty} agregado al carrito`,'suc');
+}
+// "Seguir comprando": cierra el modal y regresa a la lista de productos
+// El carrito permanece con lo agregado (modo captura activo)
+function seguirComprando(){
+  carritoAbierto=true;
+  closeM('movModal');
+  switchTab('products');
+  setProdFilter('all');
+  renderProducts();
+  // Actualiza la barra flotante con lo que llevas
+  actualizarBarraCarrito();
+  toast(`🛒 Carrito con ${carrito.reduce((s,c)=>s+c.cantidad,0)} uds · sigue tocando "vender" en cada producto`,'inf');
+}
+// Abrir el modal de nuevo con el carrito que ya traes
+function volverAlCarrito(){
+  movType='sell'; payMethod='cash';
+  $('mmTitle').textContent=`🛒 Carrito (${carrito.reduce((s,c)=>s+c.cantidad,0)} uds)`;
+  $('mmSaveBtn').className='btn btn-suc';
+  $('mmSaveBtn').innerHTML='<i class="fas fa-check"></i> Registrar Venta';
+  $('mmSaveBtn').disabled=false;
+  $('ventaBuyFields').classList.add('hidden');
+  $('ventaCartFields').style.display='block';
+  $('buyPriceGrp').style.display='none';
+  $('cartProd').innerHTML='<option value="">Buscar producto...</option>'+products.map(p=>`<option value="${p.id}">${esc(p.nombre)} (${esc(p.codigo||'S/C')}) — ${p.stock<=0?'❌ AGOTADO':'Stock: '+p.stock}</option>`).join('');
+  $('cartProd').value=''; $('cartQty').value=1; $('cartInfo').style.display='none';
+  renderCart();
+  $('mmNotes').value=$('mmNotes').value||'';
+  $('mmTotalLbl').textContent='Total del carrito (COP)';
+  $('movModal').classList.add('show');
+}
+// Barra flotante inferior que muestra el carrito mientras navegas por productos
+function actualizarBarraCarrito(){
+  let bar=$('cartFloatBar');
+  const total=carrito.reduce((s,c)=>s+c.precio*c.cantidad,0);
+  const uds=carrito.reduce((s,c)=>s+c.cantidad,0);
+  if(!carritoAbierto || !carrito.length){
+    if(bar) bar.remove();
+    return;
+  }
+  if(!bar){
+    bar=document.createElement('div');
+    bar.id='cartFloatBar';
+    bar.style.cssText='position:fixed;bottom:0;left:0;right:0;background:var(--grad-success);color:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;z-index:95;box-shadow:0 -4px 20px rgba(0,0,0,.25);cursor:pointer';
+    bar.onclick=volverAlCarrito;
+    document.body.appendChild(bar);
+  }
+  bar.innerHTML=`<i class="fas fa-shopping-cart" style="font-size:20px"></i>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:13px;font-weight:800">${uds} uds · ${carrito.length} producto${carrito.length===1?'':'s'}</div>
+      <div style="font-size:16px;font-weight:800">${cop(total)}</div>
+    </div>
+    <div style="background:rgba(255,255,255,.25);padding:9px 14px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap">
+      <i class="fas fa-check"></i> Finalizar venta
+    </div>`;
 }
 function quitFromCart(pid){ carrito=carrito.filter(c=>c.producto_id!==pid); renderCart(); }
 function renderCart(){
@@ -1513,7 +1573,8 @@ function openMovModal(type){
   document.querySelector('.pay-opt.cash').classList.add('sel');
   $('ventaBuyFields').classList.toggle('hidden',esVenta);
   $('ventaCartFields').style.display=esVenta?'block':'none';
-  $('buyPriceGrp').style.display=esVenta?'none':'block';
+  $('buyPriceGrp').style.display=esVenta?'none':'block';   $('ventaBtnsGrp').style.display='none';
+  $('compraBtnsGrp').style.display='flex';
   const opts=products.map(p=>`<option value="${p.id}">${esc(p.nombre)} (${esc(p.codigo||'S/C')}) — ${p.stock<=0?'❌ AGOTADO':'Stock: '+p.stock}</option>`).join('');
   if(esVenta){
     $('cartProd').innerHTML='<option value="">Seleccionar producto...</option>'+opts;
@@ -1546,7 +1607,7 @@ async function saveMov(){
         sb.from('venta_items').select('*').eq('venta_id',data)
       ]);
       closeM('movModal');
-      carrito=[]; // limpiar carrito tras registrar
+      carrito=[]; carritoAbierto=false; actualizarBarraCarrito();
       loadProductos(); loadMovs();
       if(v){ v._items=its||[]; toast(`💰 Venta ${reciboNumero(v)} registrada`,'suc'); showReciboVenta(v); }
       else toast('💰 Venta registrada','suc');
