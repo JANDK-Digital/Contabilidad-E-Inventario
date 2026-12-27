@@ -1133,7 +1133,7 @@ async function loadAllData(){ setSync('busy','Sincronizando...'); await Promise.
 async function loadCats(){ const { data }=await sb.from('categorias').select('*').order('es_base',{ascending:false}).order('nombre'); categories=data||[]; populateCatSelects(); renderProducts(); }
 async function loadProductos(){ const { data }=await sb.from('productos').select('*').order('nombre'); products=data||[]; $('sbProdCnt').textContent=products.length; updateDemoBar(); renderAllViews(); }
 async function loadMovs(){
-  const { data, error }=await sb.from('v_movimientos_detallados').select('*').order('creado_en',{ascending:false}).limit(500);
+  const { data, error }=await sb.from('movimientos').select('*').order('creado_en',{ascending:false}).limit(500);
   if(error){ toast('Error cargando historial: '+error.message,'err'); movs=[]; renderAllViews(); return; }
   movs=data||[]; updateDemoBar(); renderAllViews();
 }
@@ -1390,7 +1390,7 @@ async function saveMov(){
   closeM('movModal');
   loadProductos(); loadMovs();
   if(movType==='sell'){
-    const { data:mv }=await sb.from('v_movimientos_detallados').select('*').eq('id',data).single();
+    const { data:mv }=await sb.from('movimientos').select('*').eq('id',data).single();
     if(mv){ toast('💰 Venta sincronizada · Recibo listo','suc'); showRecibo(mv); }
     else toast('💰 Venta sincronizada','suc');
   } else {
