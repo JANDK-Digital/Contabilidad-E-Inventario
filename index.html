@@ -633,6 +633,14 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
               <div>
                 <div class="fg"><label class="fl">Nombre de la Tienda</label><input class="fi" id="bName" maxlength="32" oninput="previewBrandText()"></div>
                 <div class="fg"><label class="fl">Subtítulo / Eslogan</label><input class="fi" id="bSub" maxlength="40" oninput="previewBrandText()"></div>
+                <div class="fg">
+  <label class="fl">📍 Datos para el recibo (opcional)</label>
+  <input class="fi" id="bDir" maxlength="60" placeholder="Dirección: Ej: Calle 10 #5-25, Centro" style="margin-bottom:8px">
+  <div class="frow" style="margin-bottom:0">
+    <input class="fi" id="bTel" maxlength="20" inputmode="tel" placeholder="Teléfono: 300 123 4567">
+    <input class="fi" id="bNit" maxlength="25" placeholder="NIT / Cédula: 900.123.456-7">
+  </div>
+</div>
                 <div class="fg"><label class="fl">Logo (imagen o icono)</label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn btn-soft" onclick="document.getElementById('logoFile').click()"><i class="fas fa-upload"></i> Subir imagen</button><button type="button" class="btn btn-dng hidden" id="rmLogoBtn" onclick="removeLogo()"><i class="fas fa-trash"></i> Quitar</button><input type="file" id="logoFile" accept="image/*" class="hidden" onchange="uploadLogo(event)"></div><div class="ic-grid" id="logoIcGrid"></div></div>
               </div>
               <div>
@@ -1148,7 +1156,10 @@ function updateAlerts(){ $('alertCnt').textContent=products.filter(p=>p.stock<=(
 function visibleMovs(){ return canAdmin()?movs:movs.filter(m=>m.tipo==='sell'); }
 
 // PERSONALIZACIÓN (LOGO, NOMBRE Y COLORES)
-function syncDraftFromNegocio(){ const t=negocio.tema_json||{}; draftBrand={nombre:negocio.nombre||'MiNegocio',subtitulo:negocio.subtitulo||'Contabilidad & Stock',logo_tipo:negocio.logo_tipo||'icon',logo_icono:negocio.logo_icono||'fa-store',logo_url:negocio.logo_url||'',tema:{themeId:t.themeId||'purple',customColor:t.customColor||'#6C5CE7',sidebarStyle:t.sidebarStyle||'dark',bgStyle:t.bgStyle||'neutral'}}; }
+function syncDraftFromNegocio(){
+  const t=negocio.tema_json||{};
+  draftBrand={nombre:negocio.nombre||'MiNegocio',subtitulo:negocio.subtitulo||'Contabilidad & Stock',logo_tipo:negocio.logo_tipo||'icon',logo_icono:negocio.logo_icono||'fa-store',logo_url:negocio.logo_url||'',direccion:negocio.direccion||'',telefono:negocio.telefono||'',nit:negocio.nit||'',tema:{themeId:t.themeId||'purple',customColor:t.customColor||'#6C5CE7',sidebarStyle:t.sidebarStyle||'dark',bgStyle:t.bgStyle||'neutral'}};
+}
 function applyTheme(t){
   const pre=THEME_PRESETS.find(x=>x.id===t.themeId), p=normHex(pre?pre.p:t.customColor), l=normHex(pre?pre.l:mixHex(p,'#FFFFFF',.36));
   const d=mixHex(p,'#000000',.22), soft=mixHex(p,'#FFFFFF',.90), op=onCol(p), {r,g,b}=hexRgb(p), rs=document.documentElement.style;
@@ -1174,6 +1185,9 @@ function applyBrandDOM(b){
 function renderBrandForm(){
   if($('bName')&&document.activeElement!==$('bName'))$('bName').value=draftBrand.nombre;
   if($('bSub')&&document.activeElement!==$('bSub'))$('bSub').value=draftBrand.subtitulo;
+  if($('bDir')&&document.activeElement!==$('bDir'))$('bDir').value=draftBrand.direccion||'';
+  if($('bTel')&&document.activeElement!==$('bTel'))$('bTel').value=draftBrand.telefono||'';
+  if($('bNit')&&document.activeElement!==$('bNit'))$('bNit').value=draftBrand.nit||'';
   $('logoIcGrid').innerHTML=LOGO_ICONS.map(ic=>`<button type="button" class="ic-opt ${draftBrand.logo_tipo==='icon'&&draftBrand.logo_icono===ic?'sel':''}" onclick="draftBrand.logo_tipo='icon';draftBrand.logo_icono='${ic}';applyBrandDOM(draftBrand);renderBrandForm()"><i class="fas ${ic}"></i></button>`).join('');
   $('swGrid').innerHTML=THEME_PRESETS.map(t=>`<button type="button" class="sw ${draftBrand.tema.themeId===t.id?'sel':''}" onclick="draftBrand.tema.themeId='${t.id}';draftBrand.tema.customColor='${t.p}';applyTheme(draftBrand.tema);renderBrandForm()"><div class="sw-c" style="background:linear-gradient(135deg,${t.p},${t.l})">${draftBrand.tema.themeId===t.id?'<i class="fas fa-check"></i>':''}</div>${t.name}</button>`).join('');
   document.querySelectorAll('#sbStyleRow .s-pill').forEach(p=>p.classList.toggle('sel',p.dataset.v===draftBrand.tema.sidebarStyle));
@@ -1200,11 +1214,26 @@ async function uploadLogo(e){
   }; img.src=URL.createObjectURL(f);
 }
 async function removeLogo(){ draftBrand.logo_tipo='icon'; draftBrand.logo_url=''; await saveBrandCloud(); }
-async function resetBrand(){ draftBrand={nombre:negocio.nombre,subtitulo:'Contabilidad & Stock',logo_tipo:'icon',logo_icono:'fa-store',logo_url:'',tema:{themeId:'purple',customColor:'#6C5CE7',sidebarStyle:'dark',bgStyle:'neutral'}}; applyTheme(draftBrand.tema); applyBrandDOM(draftBrand); renderBrandForm(); await saveBrandCloud(); }
+async function resetBrand(){
+  draftBrand={nombre:negocio.nombre,subtitulo:'Contabilidad & Stock',logo_tipo:'icon',logo_icono:'fa-store',logo_url:'',direccion:'',telefono:'',nit:'',tema:{themeId:'purple',customColor:'#6C5CE7',sidebarStyle:'dark',bgStyle:'neutral'}};
+  applyTheme(draftBrand.tema); applyBrandDOM(draftBrand); renderBrandForm(); await saveBrandCloud();
+}
 async function saveBrandCloud(){
-  if(!canAdmin())return; setSync('busy','Guardando...');
-  const { error }=await sb.from('negocios').update({nombre:(draftBrand.nombre||'MiNegocio').trim(),subtitulo:(draftBrand.subtitulo||'Contabilidad & Stock').trim(),logo_tipo:draftBrand.logo_tipo,logo_icono:draftBrand.logo_icono,logo_url:draftBrand.logo_url||null,tema_json:draftBrand.tema}).eq('id',perfil.negocio_id);
-  setSync('ok','En vivo'); if(error){toast(error.message,'err');return;} toast('🎨 Tienda actualizada en PC y celular','suc');
+  if(!canAdmin()){requestAdminUnlock();return;}
+  draftBrand.direccion=($('bDir')?.value||'').trim();
+  draftBrand.telefono=($('bTel')?.value||'').trim();
+  draftBrand.nit=($('bNit')?.value||'').trim();
+  setSync('busy','Guardando...');
+  const { error }=await sb.from('negocios').update({
+    nombre:(draftBrand.nombre||'MiNegocio').trim(),
+    subtitulo:(draftBrand.subtitulo||'Contabilidad & Stock').trim(),
+    logo_tipo:draftBrand.logo_tipo, logo_icono:draftBrand.logo_icono,
+    logo_url:draftBrand.logo_url||null, tema_json:draftBrand.tema,
+    direccion:draftBrand.direccion, telefono:draftBrand.telefono, nit:draftBrand.nit
+  }).eq('id',perfil.negocio_id);
+  setSync('ok','En vivo');
+  if(error){toast(error.message,'err');return;}
+  toast('🎨 Tienda actualizada en PC y celular','suc');
 }
 
 // NAVEGACIÓN & RENDERS
@@ -1264,7 +1293,7 @@ function verDetalleVenta(id){
     <span style="font-size:12px;color:var(--gray-700);display:flex;align-items:center;gap:7px"><i class="fas ${icono}" style="color:var(--primary);width:16px"></i> ${lbl}</span>
     <span style="font-size:13px;font-weight:700;color:${col||'var(--dark)'};text-align:right">${val}</span>
   </div>`;
-  const num='V-'+String(m.id).replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase();
+  const num=reciboNumero(m);
   $('detalleBody').innerHTML=`
     <div style="background:var(--grad-primary);color:var(--on-primary);padding:16px;border-radius:14px;text-align:center;margin-bottom:14px">
       <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:1px">${isS?'Venta':'Compra'} ${num}</div>
@@ -1401,11 +1430,13 @@ async function saveMov(){
 let reciboActual=null;
 function showRecibo(m){
   reciboActual=m; if($('waNumber')) $('waNumber').value='';
-  const b=draftBrand, num='V-'+String(m.id).replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase();
+  const b=draftBrand, num=reciboNumero(m);
+  const infoT=[b.direccion?esc(b.direccion):'',b.telefono?'Tel: '+esc(b.telefono):'',b.nit?'NIT: '+esc(b.nit):''].filter(Boolean).join(' · ');
   $('reciboBody').innerHTML=`<div class="receipt">
     <div class="r-logo">${b.logo_tipo==='image'&&b.logo_url?`<img src="${esc(b.logo_url)}">`:`<i class="fas ${esc(b.logo_icono||'fa-store')}"></i>`}</div>
     <div class="r-center r-store">${esc(b.nombre)}</div>
     <div class="r-center r-sub">${esc(b.subtitulo||'')}</div>
+    ${infoT?`<div class="r-center r-sub" style="margin-top:3px">${infoT}</div>`:''}
     <div class="r-sep"></div>
     <div class="r-row"><span>Recibo No.</span><span>${num}</span></div>
     <div class="r-row"><span>Fecha</span><span>${fmtDate(m.creado_en)}</span></div>
@@ -1426,7 +1457,11 @@ function showRecibo(m){
   $('reciboModal').classList.add('show');
 }
 function reimprimir(id){ const m=movs.find(x=>x.id===id); if(m) showRecibo(m); }
-function reciboNumero(){ return 'V-'+String(reciboActual.id).replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase(); }
+function reciboNumero(m){
+  m=m||reciboActual; if(!m)return '';
+  if(m.numero_recibo) return 'V-'+String(m.numero_recibo).padStart(6,'0');
+  return 'V-'+String(m.id||'').replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase();
+}
 function waLimpio(){
   let n=($('waNumber')?.value||'').replace(/[^0-9]/g,'');
   if(!n) return '';
@@ -1441,9 +1476,9 @@ async function buildReciboCanvas(){
   const m=reciboActual; if(!m) return null;
   const b=draftBrand, W=680, S=2.5;
   const prim=(getComputedStyle(document.documentElement).getPropertyValue('--primary')||'#6C5CE7').trim();
-  const c=document.createElement('canvas'); c.width=W*S; c.height=1050*S;
+  const c=document.createElement('canvas'); c.width=W*S; c.height=1100*S;
   const x=c.getContext('2d'); x.scale(S,S);
-  x.fillStyle='#ffffff'; x.fillRect(0,0,W,1050);
+  x.fillStyle='#ffffff'; x.fillRect(0,0,W,1100);
   let y=52;
   const logo=await loadImage(b.logo_tipo==='image'&&b.logo_url?b.logo_url:null);
   x.save(); rr(x,(W-96)/2,y,96,96,20); x.clip();
@@ -1455,8 +1490,10 @@ async function buildReciboCanvas(){
   y+=128;
   x.fillStyle='#111'; x.font='800 32px Arial'; x.textAlign='center'; x.fillText(b.nombre||'',W/2,y); y+=30;
   x.fillStyle='#666'; x.font='400 19px Arial'; x.fillText(b.subtitulo||'',W/2,y); y+=34;
+  const infoT=[b.direccion||'',b.telefono?'Tel: '+b.telefono:'',b.nit?'NIT: '+b.nit:''].filter(Boolean).join('  ·  ');
+  if(infoT){ x.fillStyle='#666'; x.font='400 18px Arial'; x.fillText(infoT,W/2,y,W-56); y+=30; }
   linea(x,y,W); y+=36;
-  fila(x,'Recibo No.',reciboNumero(),y,W,prim); y+=36;
+  fila(x,'Recibo No.',reciboNumero(m),y,W,prim); y+=36;
   fila(x,'Fecha',fmtDate(m.creado_en),y,W); y+=34;
   fila(x,'Hora',fmtTime(m.creado_en),y,W); y+=34;
   fila(x,'Atendido por',(m.vendedor_nombre || perfil?.nombre || '—'),y,W); y+=40;
