@@ -1676,7 +1676,15 @@ function printRecibo(){
   setTimeout(()=>{ window.print(); setTimeout(()=>{ $('printArea').style.display='none'; },400); },80);
 }
 
-async function delMov(id){ if(!canAdmin()||!confirm('¿Eliminar movimiento y revertir stock?'))return; const { error }=await sb.rpc('eliminar_movimiento',{p_mov_id:id}); if(error){toast(error.message,'err');return;} toast('Movimiento eliminado','suc'); loadProductos(); loadMovs(); }
+async function delMov(id){
+  if(!canAdmin()||!confirm('¿Eliminar esta venta/compra y revertir el stock de todos los productos?'))return;
+  const m=movs.find(x=>x.id===id);
+  let error;
+  if(m&&m.numero_recibo&&m.tipo==='sell'){ ({ error }=await sb.rpc('eliminar_venta_multiple',{p_venta_id:id})); }
+  else { ({ error }=await sb.rpc('eliminar_movimiento',{p_mov_id:id})); }
+  if(error){toast(error.message,'err');return;}
+  toast('Movimiento eliminado y stock revertido','suc'); loadProductos(); loadMovs();
+}
 
 function openCatsModal(){ if(!canAdmin()){requestAdminUnlock(openCatsModal);return;} $('ncIconGrid').innerHTML=CAT_ICONS.map(ic=>`<button type="button" class="ic-opt ${ncIcon===ic?'sel':''}" onclick="ncIcon='${ic}';openCatsModal()"><i class="fas ${ic}"></i></button>`).join(''); $('catsList').innerHTML=categories.map(c=>`<div class="det-row"><div style="display:flex;align-items:center;gap:9px"><span class="sug-ic" style="background:${c.gradiente};width:32px;height:32px"><i class="fas ${esc(c.icono)}"></i></span><div><strong style="font-size:13px">${esc(c.nombre)}</strong><div style="font-size:10px;color:var(--gray-500)">${products.filter(p=>p.categoria_id===c.id).length} productos</div></div></div>${c.es_base?'<span class="cat-pill">Base</span>':`<button class="act-btn act-del" onclick="delCat('${c.id}')"><i class="fas fa-trash"></i></button>`}</div>`).join(''); $('catsModal').classList.add('show'); }
 async function addCat(){ if(!canAdmin())return; const nombre=$('ncName').value.trim(); if(!nombre){toast('Escribe el nombre','err');return;} const { error }=await sb.from('categorias').insert({negocio_id:perfil.negocio_id,nombre,icono:ncIcon,gradiente:GRADS[categories.length%GRADS.length],es_base:false}); if(error){toast(error.message,'err');return;} $('ncName').value=''; toast('Categoría creada ✅','suc'); await loadCats(); openCatsModal(); }
