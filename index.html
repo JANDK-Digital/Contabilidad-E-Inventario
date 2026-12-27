@@ -522,11 +522,13 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
               </div>
               <div class="inv-link-row"><input class="fi" id="inviteLinkIn" readonly value="Cargando..."><button type="button" class="btn btn-pri" onclick="copyInviteLink()"><i class="fas fa-link"></i> Copiar link</button></div>
               <div class="inv-actions">
-                <button type="button" class="btn btn-suc" onclick="triggerInstallPWA()"><i class="fas fa-mobile-alt"></i> Instalar App</button>
-                <button type="button" class="btn btn-wa" onclick="shareWhatsApp()"><i class="fab fa-whatsapp"></i> WhatsApp</button>
-                <button type="button" class="btn btn-soft" onclick="copyInviteMsg()"><i class="fas fa-copy"></i> Copiar mensaje</button>
-                <button type="button" class="btn btn-out" onclick="regenInvite()"><i class="fas fa-sync-alt"></i> Nuevo código</button>
-              </div>
+  <span id="invStatus" class="cat-pill" style="margin:0;padding:6px 12px;font-size:11px">…</span>
+  <button type="button" class="btn btn-dng" id="invToggleBtn" onclick="toggleInvite(false)"><i class="fas fa-ban"></i> Desactivar</button>
+  <button type="button" class="btn btn-out" onclick="regenInvite()"><i class="fas fa-sync-alt"></i> Nuevo código</button>
+  <button type="button" class="btn btn-suc" onclick="triggerInstallPWA()"><i class="fas fa-mobile-alt"></i> Instalar App</button>
+  <button type="button" class="btn btn-wa" onclick="shareWhatsApp()"><i class="fab fa-whatsapp"></i> WhatsApp</button>
+  <button type="button" class="btn btn-soft" onclick="copyInviteMsg()"><i class="fas fa-copy"></i> Copiar mensaje</button>
+</div>
             </div>
             <div class="stack" id="teamList"></div>
           </div>
@@ -741,7 +743,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
   </div>
 </div></div></div>
 <div id="printArea" style="display:none"></div>
-
+<!-- MODAL DETALLE DE VENTA (SOLO ADMIN) -->
+<div class="modal-ov" id="detalleModal"><div class="modal-box" style="max-width:440px"><div class="modal-h"><h2>🔍 Detalle de la Venta</h2><button class="modal-x" onclick="closeM('detalleModal')"><i class="fas fa-times"></i></button></div><div class="modal-b" id="detalleBody"></div></div></div>
 <div class="toast" id="toast"><i id="tIc" class="fas fa-check-circle"></i><span id="tMsg"></span></div>
 
 <script>
@@ -1129,7 +1132,19 @@ function subscribeRealtime(){
 async function loadAllData(){ setSync('busy','Sincronizando...'); await Promise.all([loadCats(),loadProductos(),loadMovs(),canAdmin()?loadAdminExtras():Promise.resolve()]); setSync('ok','En vivo'); }
 async function loadCats(){ const { data }=await sb.from('categorias').select('*').order('es_base',{ascending:false}).order('nombre'); categories=data||[]; populateCatSelects(); renderProducts(); }
 async function loadProductos(){ const { data }=await sb.from('productos').select('*').order('nombre'); products=data||[]; $('sbProdCnt').textContent=products.length; updateDemoBar(); renderAllViews(); }
-async function loadMovs(){ const { data }=await sb.from('movimientos').select('*').order('creado_en',{ascending:false}).limit(500); movs=data||[]; updateDemoBar(); renderAllViews(); }
+async function loadMovs(){
+  let query;
+  if(canAdmin()){
+    // Admin: ve ventas Y compras, con datos de quién las hizo
+    query=sb.from('v_movimientos_detallados').select('*').order('creado_en',{ascending:false}).limit(500);
+  } else {
+    // Empleado: solo ventas, sin datos de otros vendedores
+    query=sb.from('movimientos').select('*').eq('tipo','sell').order('creado_en',{ascending:false}).limit(500);
+  }
+  const { data, error }=await query;
+  if(error){ toast('Error cargando historial: '+error.message,'err'); movs=[]; renderAllViews(); return; }
+  movs=data||[]; updateDemoBar(); renderAllViews();
+}
 async function loadAdminExtras(){
   if(!canAdmin()) return;
   const [{data:iv},{data:tm},{data:isDef}]=await Promise.all([sb.from('negocio_invitaciones').select('*').eq('negocio_id',perfil.negocio_id).maybeSingle(),sb.from('perfiles').select('*').eq('negocio_id',perfil.negocio_id).order('creado_en'),sb.rpc('estado_pin_admin')]);
@@ -1229,7 +1244,69 @@ function prodCardHTML(p){
 function movCardHTML(m){
   const isS=m.tipo==='sell', adm=canAdmin();
   const pay=isS?`<span class="pay-pill ${m.metodo_pago==='transfer'?'pay-tr':'pay-cash'}"><i class="fas ${m.metodo_pago==='transfer'?'fa-university':'fa-money-bill-wave'}"></i> ${m.metodo_pago==='transfer'?'Transferencia':'Efectivo'}</span>`:'';
-  return `<div class="sale-card ${isS?'':'buy'}"><div class="sale-hdr"><div><span class="sale-type ${isS?'sell':'buy'}">${isS?'💰 Venta':'🛒 Compra'}</span>${m.es_demo?' <span style="font-size:8px;background:#FFF3E0;color:#E67E22;padding:2px 6px;border-radius:5px;font-weight:700">EJ</span>':''}</div><div class="sale-dt"><span class="sale-date">${fmtDate(m.creado_en)}</span><span class="sale-time"><i class="fas fa-clock"></i> ${fmtTime(m.creado_en)}</span></div></div><div class="sale-name">${esc(m.producto_nombre)}</div><div class="sale-meta"><span>#${esc(m.producto_codigo||'S/C')}</span><span>${m.cantidad} uds</span><span>${cop(m.precio_unitario)}/ud</span></div><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${pay}${isS?`<button class="act-btn act-edit" style="width:28px;height:28px" onclick="reimprimir('${m.id}')" title="Ver recibo"><i class="fas fa-receipt"></i></button>`:''}</div>${adm?`<button class="act-btn act-del" style="width:28px;height:28px" onclick="delMov('${m.id}')" title="Eliminar y revertir stock"><i class="fas fa-trash"></i></button>`:''}</div><div class="sale-tot"><span style="font-size:11px;color:var(--gray-500);font-weight:500">Total</span><span style="color:${isS?'var(--success)':'#E67E22'}">${isS?'+':'−'}${cop(m.total)}</span></div></div>`;
+  // Para el ADMIN: tarjeta clicable que abre el detalle completo
+  const clickAdm = adm ? `onclick="verDetalleVenta('${m.id}')"` : '';
+  return `<div class="sale-card ${isS?'':'buy'}" ${clickAdm} style="${adm?'cursor:pointer':''}">
+    <div class="sale-hdr">
+      <div><span class="sale-type ${isS?'sell':'buy'}">${isS?'💰 Venta':'🛒 Compra'}</span>${m.es_demo?' <span style="font-size:8px;background:#FFF3E0;color:#E67E22;padding:2px 6px;border-radius:5px;font-weight:700">EJ</span>':''}</div>
+      <div class="sale-dt"><span class="sale-date">${fmtDate(m.creado_en)}</span><span class="sale-time"><i class="fas fa-clock"></i> ${fmtTime(m.creado_en)}</span></div>
+    </div>
+    ${adm && isS && m.vendedor_nombre ? `<div style="font-size:11px;font-weight:700;color:var(--primary);margin-bottom:6px;display:flex;align-items:center;gap:5px"><i class="fas fa-user-tag"></i> ${esc(m.vendedor_nombre)}${m.vendedor_rol==='admin'?' <span class="cat-pill" style="margin:0;padding:1px 6px;font-size:8px">Admin</span>':' <span class="cat-pill" style="margin:0;padding:1px 6px;font-size:8px">Empleado</span>'}</div>`:''}
+    <div class="sale-name">${esc(m.producto_nombre)}</div>
+    <div class="sale-meta"><span>#${esc(m.producto_codigo||'S/C')}</span><span><b>${m.cantidad}</b> uds</span><span>${cop(m.precio_unitario)}/ud</span></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:4px">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${pay}${isS?`<button class="act-btn act-edit" style="width:28px;height:28px" onclick="event.stopPropagation();reimprimir('${m.id}')" title="Ver recibo"><i class="fas fa-receipt"></i></button>`:''}</div>
+      ${adm?`<button class="act-btn act-del" style="width:28px;height:28px" onclick="event.stopPropagation();delMov('${m.id}')" title="Eliminar y revertir stock"><i class="fas fa-trash"></i></button>`:''}
+    </div>
+    <div class="sale-tot"><span style="font-size:11px;color:var(--gray-500);font-weight:500">Total</span><span style="color:${isS?'var(--success)':'#E67E22'}">${isS?'+':'−'}${cop(m.total)}</span></div>
+  </div>`;
+}
+
+// ===== DETALLE COMPLETO DE VENTA (SOLO ADMIN) =====
+function verDetalleVenta(id){
+  if(!canAdmin()){ toast('Solo el administrador ve el detalle','wrn'); return; }
+  const m=movs.find(x=>x.id===id);
+  if(!m) return;
+  const isS=m.tipo==='sell';
+  const fila=(icono,lbl,val,col)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--gray-300)">
+    <span style="font-size:12px;color:var(--gray-700);display:flex;align-items:center;gap:7px"><i class="fas ${icono}" style="color:var(--primary);width:16px"></i> ${lbl}</span>
+    <span style="font-size:13px;font-weight:700;color:${col||'var(--dark)'};text-align:right">${val}</span>
+  </div>`;
+  const num='V-'+String(m.id).replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase();
+  $('detalleBody').innerHTML=`
+    <div style="background:var(--grad-primary);color:var(--on-primary);padding:16px;border-radius:14px;text-align:center;margin-bottom:14px">
+      <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:1px">${isS?'Venta':'Compra'} ${num}</div>
+      <div style="font-size:30px;font-weight:800;margin-top:4px">${cop(m.total)}</div>
+      <div style="font-size:11px;opacity:.8;margin-top:2px">${fmtDate(m.creado_en)} · ${fmtTime(m.creado_en)} (hora del servidor)</div>
+    </div>
+    <div style="background:#FFF8E1;border:1px solid #FFE082;border-radius:12px;padding:12px 14px;margin-bottom:12px">
+      <div style="font-size:11px;font-weight:700;color:#795548;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">👤 Quién la registró</div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:15px;font-weight:800;color:var(--dark)">${esc(m.vendedor_nombre||'Usuario eliminado')}</div>
+        </div>
+        <span class="cat-pill" style="margin:0">${m.vendedor_rol==='admin'?'🛡️ Administrador':'👤 Empleado'}</span>
+      </div>
+    </div>
+    <div style="background:var(--gray-100);border-radius:12px;padding:6px 14px;margin-bottom:12px">
+      <div style="font-size:11px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:.5px;padding:8px 0 4px">📦 Datos del producto</div>
+      ${fila('fa-box','Producto',esc(m.producto_nombre))}
+      ${fila('fa-hashtag','Código',esc(m.producto_codigo||'S/C'))}
+      ${fila('fa-cubes','Unidades vendidas',m.cantidad+' uds','var(--primary)')}
+      ${fila('fa-tag','Precio unitario',cop(m.precio_unitario))}
+      ${fila('fa-calculator','Subtotal (= Total)',cop(m.total))}
+    </div>
+    <div style="background:var(--gray-100);border-radius:12px;padding:6px 14px;margin-bottom:12px">
+      <div style="font-size:11px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:.5px;padding:8px 0 4px">💳 Pago y notas</div>
+      ${isS?fila('fa-money-bill-wave','Método de pago',m.metodo_pago==='transfer'?'🏦 Transferencia':'💵 Efectivo'):'<div style="padding:9px 0;font-size:12px;color:var(--gray-500)">Compra de inventario (entrada de stock)</div>'}
+      ${fila('fa-user-tag','Registrado por',(m.vendedor_nombre||'-')+(m.vendedor_rol==='admin'?' (Admin)':' (Empleado)'))}
+      ${m.notas?fila('fa-note-sticky','Nota',esc(m.notas)):'<div style="padding:9px 0;font-size:12px;color:var(--gray-500)">Sin notas</div>'}
+    </div>
+    <div style="display:flex;gap:9px;margin-top:4px">
+      <button class="btn btn-pri" style="flex:1" onclick="closeM('detalleModal');reimprimir('${m.id}')"><i class="fas fa-receipt"></i> Recibo</button>
+      ${adm?`<button class="btn btn-dng" style="flex:1" onclick="closeM('detalleModal');delMov('${m.id}')"><i class="fas fa-trash"></i> Eliminar</button>`:''}
+    </div>`;
+  $('detalleModal').classList.add('show');
 }
 function renderDashboard(){
   const list=visibleMovs(), ventas=list.filter(m=>m.tipo==='sell');
@@ -1262,9 +1339,23 @@ function renderSales(){
 function renderPanels(){
   $('empRecentSales').innerHTML=movs.filter(m=>m.tipo==='sell').slice(0,5).map(movCardHTML).join('')||'<div class="empty">Sin ventas aún</div>';
   if(!canAdmin())return;
-  $('inviteCodeTxt').textContent=invite?.codigo||'---- ----'; $('inviteLinkIn').value=getInviteUrl();
-  $('teamList').innerHTML=team.map(u=>`<div class="det-row"><div><strong>${esc(u.nombre)}</strong><div style="font-size:11px;color:var(--gray-500)">${esc(u.email||'')}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="cat-pill">${u.rol==='admin'?'Admin':'Empleado'}</span>${u.user_id!==user.id?`<button class="act-btn act-del" onclick="removeEmp('${u.user_id}')"><i class="fas fa-user-times"></i></button>`:''}</div></div>`).join('');
+  const activa=invite?.activo!==false;
+  $('inviteCodeTxt').textContent=invite?.codigo||'---- ----';
+  $('inviteLinkIn').value=getInviteUrl();
+  const st=$('invStatus');
+  if(st){ st.textContent=activa?'🟢 Invitación activa':'🔴 Desactivada'; st.style.background=activa?'#E8FFF5':'#FFE8E8'; st.style.color=activa?'#00896E':'#C0392B'; }
+  const tb=$('invToggleBtn');
+  if(tb){ tb.className='btn '+(activa?'btn-dng':'btn-suc'); tb.innerHTML=activa?'<i class="fas fa-ban"></i> Desactivar':'<i class="fas fa-check"></i> Activar'; tb.onclick=()=>toggleInvite(!activa); }
+  $('teamList').innerHTML=team.map(u=>`<div class="det-row"><div><strong>${esc(u.nombre)}</strong></div><div style="display:flex;align-items:center;gap:8px"><span class="cat-pill">${u.rol==='admin'?'Admin':'Empleado'}</span>${u.user_id!==user.id?`<button class="act-btn act-del" onclick="removeEmp('${u.user_id}')" title="Eliminar empleado"><i class="fas fa-user-times"></i></button>`:''}</div></div>`).join('');
 }
+async function toggleInvite(activo){
+  if(!canAdmin()){requestAdminUnlock(()=>toggleInvite(activo));return;}
+  const { error } = await sb.rpc('toggle_invitacion',{p_activo:activo});
+  if(error){toast(error.message,'err');return;}
+  invite={...invite,activo}; renderPanels();
+  toast(activo?'✅ Invitación activada':'🚫 Invitación desactivada: el código y link ya no funcionan','suc');
+}
+
 function renderReports(){
   const adm=canAdmin(), list=visibleMovs(), ventas=list.filter(m=>m.tipo==='sell'), compras=adm?list.filter(m=>m.tipo==='buy'):[];
   const rev=ventas.reduce((s,m)=>s+Number(m.total),0), cost=compras.reduce((s,m)=>s+Number(m.total),0), prof=rev-cost;
@@ -1432,7 +1523,7 @@ function buildInviteMessage(){ const name=draftBrand.nombre||'MiNegocio', url=ge
 async function copyInviteLink(){ await navigator.clipboard.writeText(getInviteUrl()).catch(()=>{}); toast('🔗 Link copiado','inf'); }
 async function copyInviteMsg(){ await navigator.clipboard.writeText(buildInviteMessage()).catch(()=>{}); toast('📋 Mensaje copiado','inf'); }
 function shareWhatsApp(){ window.open('https://wa.me/?text='+encodeURIComponent(buildInviteMessage()),'_blank','noopener'); }
-async function regenInvite(){ if(!canAdmin()||!confirm('¿Generar nuevo código?'))return; const { data, error }=await sb.rpc('regenerar_codigo_invitacion'); if(error){toast(error.message,'err');return;} invite={...invite,codigo:data}; renderPanels(); toast('Nuevo código generado','suc'); }
+async function regenInvite(){ if(!canAdmin()||!confirm('¿Generar nuevo código?'))return; const { data, error }=await sb.rpc('regenerar_codigo_invitacion'); if(error){toast(error.message,'err');return;} invite={...invite,codigo:data,activo:true}; renderPanels(); toast('Nuevo código generado','suc'); }
 async function removeEmp(uid){ if(!canAdmin()||!confirm('¿Quitar a este empleado?'))return; const { error }=await sb.from('perfiles').delete().eq('user_id',uid); if(error){toast(error.message,'err');return;} toast('Empleado removido','suc'); loadAdminExtras(); }
 async function loadDemo(){ if(!canAdmin())return; const { error }=await sb.rpc('cargar_datos_ejemplo'); if(error){toast(error.message,'err');return;} toast('Datos cargados','suc'); loadAllData(); }
 async function clearDemo(){ if(!canAdmin()||!confirm('¿Borrar solo los ejemplos?'))return; const { error }=await sb.rpc('borrar_datos_ejemplo'); if(error){toast(error.message,'err');return;} toast('Ejemplos eliminados','suc'); loadAllData(); }
