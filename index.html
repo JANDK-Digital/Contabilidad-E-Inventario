@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="./icon-512.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{
@@ -752,10 +753,11 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 <div class="modal-ov" id="prodModal"><div class="modal-box"><div class="modal-h"><h2 id="pmTitle">Nuevo Producto</h2><button class="modal-x" onclick="closeM('prodModal')"><i class="fas fa-times"></i></button></div><div class="modal-b">
   <input type="hidden" id="pmId">
   <div class="fg"><label class="fl">Nombre del Producto</label><input class="fi" id="pmName" placeholder="Ej: Camiseta Nike"></div>
-  <div class="fg"><label class="fl">🏷️ Código / SKU (escríbelo o escanea el código de barras)</label>
+  <div class="fg"><label class="fl">🏷️ Código / SKU (escanea, escribe o deja vacío para generar automático)</label>
   <div style="display:flex;gap:8px">
-    <input class="fi" id="pmCode" placeholder="Ej: 7701234567890" style="flex:1">
-    <button type="button" class="btn btn-soft" onclick="abrirEscanner('codigo')" style="width:52px;padding:0;flex-shrink:0" title="Escanear"><i class="fas fa-barcode"></i></button>
+    <input class="fi" id="pmCode" placeholder="Vacío = se genera automático" style="flex:1">
+    <button type="button" class="btn btn-soft" onclick="abrirEscanner('codigo')" style="width:52px;padding:0;flex-shrink:0"><i class="fas fa-barcode"></i></button>
+    <button type="button" class="btn btn-soft" onclick="verEtiqueta()" style="width:52px;padding:0;flex-shrink:0" title="Ver / descargar etiqueta"><i class="fas fa-tag"></i></button>
   </div>
 </div>
   <div class="frow"><div class="fg"><label class="fl">Precio Compra (COP)</label><input type="number" class="fi" id="pmCost" min="0" step="100"></div><div class="fg"><label class="fl">Precio Venta (COP)</label><input type="number" class="fi" id="pmPrice" min="0" step="100"></div></div>
@@ -865,6 +867,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
     <div class="scan-last" id="scanLast"></div>
   </div>
 </div>
+<!-- MODAL ETIQUETA CÓDIGO DE BARRAS -->
+<div class="modal-ov" id="etiquetaModal"><div class="modal-box" style="max-width:400px"><div class="modal-h"><h2>🏷️ Etiqueta del Producto</h2><button class="modal-x" onclick="closeM('etiquetaModal')"><i class="fas fa-times"></i></button></div><div class="modal-body"><div id="etqBody"></div></div></div></div>
 <div class="toast" id="toast"><i id="tIc" class="fas fa-check-circle"></i><span id="tMsg"></span></div>
 
 <script>
@@ -1317,6 +1321,136 @@ function renderBrandForm(){
   document.querySelectorAll('#sbStyleRow .s-pill').forEach(p=>p.classList.toggle('sel',p.dataset.v===draftBrand.tema.sidebarStyle));
   document.querySelectorAll('#bgStyleRow .s-pill').forEach(p=>p.classList.toggle('sel',p.dataset.v===draftBrand.tema.bgStyle));
 }
+// ===== CÓDIGO DE BARRAS AUTOMÁTICO Y ETIQUETA =====
+function ean13Dv(base12){
+  let s=0;
+  for(let i=0;i<12;i++) s += parseInt(base12[i],10) * (i%2===0?1:3);
+  return String((10-(s%10))%10);
+}
+function generarEanLocal(){
+  // Código local de respaldo (rápido, válido, con hora para no repetir en la sesión)
+  const n=Date.now()%100000000000;
+  const base='2'+String(n).padStart(11,'0').slice(-11);
+  return base+ean13Dv(base);
+}
+async function generarCodigoCloud(){
+  try{
+    const { data, error }=await sb.rpc('siguiente_ean_interno');
+    if(error||!data) return generarEanLocal();
+    return data;
+  }catch(e){ return generarEanLocal(); }
+}
+async function verEtiqueta(){
+  const nombre=$('pmName').value.trim();
+  let code=$('pmCode').value.trim();
+  const esNuevo=!$('pmId').value;
+  if(!code && !nombre){ toast('Escribe primero el nombre del producto','wrn'); return; }
+  if(!code){
+    // Si es producto nuevo (aún no guardado), genera y muestra para confirmar
+    if(esNuevo){
+      code=await generarCodigoCloud();
+      $('pmCode').value=code;
+      toast('🏷️ Código generado: '+code+' (se guarda al guardar el producto)','inf');
+    } else {
+      toast('El producto no tiene código. Guarda el producto y la app le asignará uno','wrn');
+      return;
+    }
+  }
+  // Si el producto YA existe en la lista, usa su precio/nombre reales
+  const p=products.find(x=>x.id===$('pmId').value);
+  mostrarModalEtiqueta(nombre||(p?.nombre||'Producto'), code, p?p.price:parseFloat($('pmPrice').value)||0);
+}
+async function guardarConCodigoAutomatico(payload, id, res){
+  // Si el producto quedó sin código, se genera y actualiza después de guardar
+  if(!payload.codigo && !id){
+    try{
+      const { data:nc }=await sb.rpc('siguiente_ean_interno');
+      if(nc){
+        payload.codigo=nc;
+        payload.actualizado_en=new Date().toISOString();
+        const { error:ue }=await sb.from('productos').update({codigo:nc}).eq('id',res?.data?.[0]?.id||res?.data?.id||null);
+        if(!ue){ toast('🏷️ Código asignado: '+nc,'inf'); }
+      }
+    }catch(e){}
+  }
+}
+function mostrarModalEtiqueta(nombre, code, precio){
+  $('etqBody').innerHTML=`
+    <div id="etqCanvasWrap" style="background:#fff;border:1px solid var(--gray-300);border-radius:12px;padding:14px;display:flex;justify-content:center"></div>
+    <div style="text-align:center;margin-top:10px;font-size:13px;color:var(--gray-700)">
+      <b>${esc(nombre)}</b>${precio?` · ${cop(precio)}`:''}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px">
+      <button class="btn btn-pri" onclick="descargarEtiqueta()"><i class="fas fa-download"></i> Descargar PNG</button>
+      <button class="btn btn-soft" onclick="imprimirEtiqueta()"><i class="fas fa-print"></i> Imprimir</button>
+    </div>
+    <button class="btn btn-out" style="width:100%;margin-top:9px" onclick="imprimirVarias()"><i class="fas fa-clone"></i> Imprimir varias copias</button>`;
+  $('etiquetaModal').classList.add('show');
+  setTimeout(()=>{
+    const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    $('etqCanvasWrap').innerHTML='';
+    $('etqCanvasWrap').appendChild(sv);
+    try{
+      JsBarcode(sv, code, {format:'EAN13', width:2.4, height:80, fontSize:16, textMargin:3, displayValue:true, background:'#ffffff', lineColor:'#000000'});
+      sv.setAttribute('data-nombre',nombre); sv.setAttribute('data-code',code);
+    }catch(e){ $('etqCanvasWrap').innerHTML='<div style="padding:16px;color:var(--danger);font-size:13px">Este código no es válido para EAN-13. Usa uno numérico o cambia el formato.</div>'; }
+  },60);
+}
+function svgEtiquetaAPNG(){
+  const sv=document.querySelector('#etqCanvasWrap svg');
+  if(!sv||!sv.hasAttribute('data-code')) return Promise.resolve(null);
+  return new Promise(res=>{
+    const xml=new XMLSerializer().serializeToString(sv);
+    const img=new Image();
+    img.onload=()=>{
+      const c=document.createElement('canvas');
+      c.width=680; c.height=300;
+      const x=c.getContext('2d');
+      x.fillStyle='#fff'; x.fillRect(0,0,680,300);
+      x.fillStyle='#111'; x.font='700 26px Arial'; x.textAlign='center';
+      x.fillText(sv.getAttribute('data-nombre').slice(0,34),340,42);
+      x.drawImage(img,90,62,500,210);
+      c.toBlob(b=>res(b),'image/png');
+    };
+    img.onerror=()=>res(null);
+    img.src='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(xml)));
+  });
+}
+async function descargarEtiqueta(){
+  const bl=await svgEtiquetaAPNG();
+  if(!bl){ toast('No se pudo generar la imagen','err'); return; }
+  const code=document.querySelector('#etqCanvasWrap svg')?.getAttribute('data-code')||'etiqueta';
+  descargarBlob(bl,`etiqueta-${code}.png`);
+  toast('🏷️ Etiqueta descargada','suc');
+}
+async function imprimirVarias(){
+  const bl=await svgEtiquetaAPNG();
+  if(!bl) return;
+  const code=document.querySelector('#etqCanvasWrap svg')?.getAttribute('data-code')||'etiqueta';
+  const n=parseInt(prompt('¿Cuántas copias? (1-96)','12'),10)||1;
+  const cnt=Math.min(96,Math.max(1,n));
+  const c=document.createElement('canvas');
+  c.width=1600; c.height=Math.ceil(cnt/4)*320;
+  const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height);
+  const bmp=await createImageBitmap(bl);
+  for(let i=0;i<cnt;i++){
+    const col=i%4, row=Math.floor(i/4);
+    x.drawImage(bmp, 20+col*390, 10+row*320, 370, 300);
+  }
+  c.toBlob(b2=>{
+    const a=document.createElement('a'); a.href=URL.createObjectURL(b2);
+    a.download=`etiquetas-${code}.png`; a.click();
+    toast('🖨️ Hoja con '+cnt+' etiquetas descargada','suc');
+  },'image/png');
+}
+function imprimirEtiqueta(){
+  const bl=svgEtiquetaAPNG();
+  bl.then(b=>{ if(!b) return;
+    const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='etiqueta-temp.png'; a.style.display='none';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('Imagen descargada: ábrela y usa Imprimir','inf');
+  });
+}
 function previewBrandText(){ draftBrand.nombre=$('bName').value||'MiNegocio'; draftBrand.subtitulo=$('bSub').value||'Contabilidad & Stock'; applyBrandDOM(draftBrand); }
 function pickCustomColor(hex){ draftBrand.tema.themeId='custom'; draftBrand.tema.customColor=normHex(hex); applyTheme(draftBrand.tema); renderBrandForm(); }
 function setBrandOpt(k,v){ draftBrand.tema[k]=v; applyTheme(draftBrand.tema); renderBrandForm(); }
@@ -1518,7 +1652,21 @@ function renderReports(){
 
 // CRUD
 function openProdModal(id){ if(!canAdmin()){requestAdminUnlock(()=>openProdModal(id));return;} populateCatSelects(); const p=id?products.find(x=>x.id===id):null; $('pmTitle').textContent=p?'Editar Producto':'Nuevo Producto'; $('pmId').value=p?.id||''; $('pmName').value=p?.nombre||''; $('pmCode').value=p?.codigo||''; $('pmCost').value=p?.costo??''; $('pmPrice').value=p?.precio??''; $('pmStock').value=p?.stock??0; $('pmMin').value=p?.stock_min??5; $('pmCat').value=p?.categoria_id||(categories[0]?.id||''); $('pmNotes').value=p?.notas||''; $('prodModal').classList.add('show'); }
-async function saveProd(){ if(!canAdmin())return; const id=$('pmId').value, nombre=$('pmName').value.trim(); if(!nombre){toast('Ingresa el nombre','err');return;} const payload={negocio_id:perfil.negocio_id,nombre,codigo:$('pmCode').value.trim(),costo:+$('pmCost').value||0,precio:+$('pmPrice').value||0,stock:parseInt($('pmStock').value,10)||0,stock_min:parseInt($('pmMin').value,10)||5,categoria_id:$('pmCat').value||null,notas:$('pmNotes').value.trim(),actualizado_en:new Date().toISOString()}; const res=id?await sb.from('productos').update(payload).eq('id',id):await sb.from('productos').insert(payload); if(res.error){toast(res.error.message,'err');return;} closeM('prodModal'); toast(id?'Producto actualizado ✅':'Producto agregado ✅','suc'); loadProductos(); }
+async function saveProd(){
+  if(!canAdmin())return;
+  const id=$('pmId').value, nombre=$('pmName').value.trim();
+  if(!nombre){toast('Ingresa el nombre','err');return;}
+  let codigo=$('pmCode').value.trim();
+  // Si es nuevo y no tiene código → generar en la nube ANTES de guardar
+  if(!codigo && !id){
+    codigo=await generarCodigoCloud();
+    $('pmCode').value=codigo;
+  }
+  const payload={negocio_id:perfil.negocio_id,nombre,codigo,costo:+$('pmCost').value||0,precio:+$('pmPrice').value||0,stock:parseInt($('pmStock').value,10)||0,stock_min:parseInt($('pmMin').value,10)||5,categoria_id:$('pmCat').value||null,notas:$('pmNotes').value.trim(),actualizado_en:new Date().toISOString()};
+  const res=id?await sb.from('productos').update(payload).eq('id',id):await sb.from('productos').insert(payload);
+  if(res.error){toast(res.error.message,'err');return;}
+  closeM('prodModal'); toast(id?'Producto actualizado ✅':'Producto agregado con código '+codigo,'suc'); loadProductos();
+}
 async function delProd(id){ if(!canAdmin()||!confirm('¿Eliminar este producto?'))return; const { error }=await sb.from('productos').delete().eq('id',id); if(error){toast(error.message,'err');return;} toast('Producto eliminado','suc'); loadProductos(); }
 async function quickAdj(delta){ if(!canAdmin())return; const q=$('stkSearch').value.trim().toLowerCase(); if(!q){toast('Escribe nombre o código','wrn');return;} const p=products.find(x=>x.nombre.toLowerCase().includes(q)||(x.codigo||'').toLowerCase().includes(q)); if(!p){toast('No encontrado','err');return;} const { error }=await sb.rpc('ajustar_stock',{p_producto_id:p.id,p_delta:delta}); if(error){toast(error.message,'err');return;} toast(`${delta>0?'+1':'-1'} ${p.nombre}`,'suc'); loadProductos(); }
 function openEditPrices(){ if(!canAdmin()){requestAdminUnlock(openEditPrices);return;} $('pricesList').innerHTML=products.map(p=>`<div class="det-row" style="gap:10px"><div style="min-width:0"><strong style="font-size:13px">${esc(p.nombre)}</strong><div style="font-size:11px;color:var(--gray-500)">Stock: ${p.stock}</div></div><input type="number" class="fi" style="width:120px;text-align:right;font-weight:700" value="${p.precio}" step="100" min="0" onchange="updPrice('${p.id}',this.value)"></div>`).join('')||'<div class="empty">Sin productos</div>'; $('pricesModal').classList.add('show'); }
