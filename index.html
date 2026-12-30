@@ -1484,70 +1484,80 @@ async function buildEtiquetaSVGHiRes(densidad){
 }
 
 async function imprimirVarias(){
-  const bl=await buildEtiquetaSVGHiRes(densidad);
-  if(!bl){ toast('No se pudo generar la etiqueta','err'); return; }
-  const code=document.querySelector('#etqCanvasWrap svg')?.getAttribute('data-code')||'etiqueta';
-  const n=parseInt(prompt('¿Cuántas copias? (hasta 96 en una hoja carta)','12'),10)||1;
-  const cnt=Math.min(96,Math.max(1,n));
-  const densidad=(cnt>48)?'muyalta':(cnt>ETQ_COLS*ETQ_ROWS)?'alta':'normal';
-  // Cuadrícula dinámica: 4×10 por defecto; más copias = más columnas/filas (etiquetas más pequeñas)
-  let cols=ETQ_COLS, rows=ETQ_ROWS;
-  if(cnt>ETQ_COLS*ETQ_ROWS){
-    // Calcula cuántas columnas se necesitan para que todo quepa en una carta
-    cols=Math.ceil(Math.sqrt(cnt*ETQ_COLS/ETQ_ROWS));
-    rows=Math.ceil(cnt/cols);
-    // Asegura que quepa en la altura de la hoja
-    while(rows*cols<cnt || (rows*(ETQ_H_MM/ETQ_ROWS))<18 && rows<30){ rows=Math.ceil(cnt/cols); cols=Math.ceil(cnt/rows); if(cols>=20||rows>=30) break; }
-  }
-  const etqWpx=Math.floor((CARTA_W_PX-2*Math.round(MARG_MM/25.4*DPI))/cols);
-  const etqHpx=Math.floor((CARTA_H_PX-2*Math.round(MARG_MM/25.4*DPI))/rows);
-  const rowsUsadas=Math.ceil(cnt/cols);
-  const colsUsadas=Math.min(cnt,cols);
+  try{
+    const sv=document.querySelector('#etqCanvasWrap svg');
+    if(!sv||!sv.hasAttribute('data-code')){ toast('Abre primero la etiqueta con el botón 🏷️','wrn'); return; }
+    const code=sv.getAttribute('data-code');
+    const n=parseInt(prompt('¿Cuántas copias? (hasta 96 en una hoja carta)','12'),10)||1;
+    const cnt=Math.min(96,Math.max(1,n));
+    // 1) Primero se define la densidad...
+    const densidad=(cnt>48)?'muyalta':(cnt>ETQ_COLS*ETQ_ROWS)?'alta':'normal';
+    // 2) ...DESPUÉS se usa (orden correcto)
+    toast('Generando '+cnt+' etiquetas...','inf');
+    const bl=await buildEtiquetaSVGHiRes(densidad);
+    if(!bl){ toast('No se pudo generar la etiqueta','err'); return; }
 
-  const c=document.createElement('canvas');
-  c.width=CARTA_W_PX; c.height=CARTA_H_PX;
-  const x=c.getContext('2d');
-  x.fillStyle='#ffffff'; x.fillRect(0,0,c.width,c.height);
-  const bmp=await createImageBitmap(bl);
-  x.imageSmoothingEnabled=false;
-  const blockW=colsUsadas*etqWpx;
-  const blockH=rowsUsadas*etqHpx;
-  const offX=Math.round((CARTA_W_PX-blockW)/2);
-  const offY=Math.round((CARTA_H_PX-blockH)/2);
-  for(let i=0;i<cnt;i++){
-    const col=i%cols, row=Math.floor(i/cols);
-    x.drawImage(bmp, offX+col*etqWpx, offY+row*etqHpx, etqWpx, etqHpx);
-  }
-
-  const esMovil=/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
-  if(esMovil){
-    toast('Generando PDF carta centrado...','inf');
-    const ok=await cargarJsPDF();
-    if(!ok){ toast('No se pudo generar el PDF','err'); return; }
-    const { jsPDF }=window.jspdf;
-    const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'letter'});
-    pdf.addImage(c,'PNG',0,0,CARTA_W_MM,CARTA_H_MM);
-    const blob=pdf.output('blob');
-    const file=new File([blob],`etiquetas-${code}.pdf`,{type:'application/pdf'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      try{ await navigator.share({files:[file],title:'Etiquetas '+code+' ×'+cnt}); return; }
-      catch(e){ if(e&&e.name==='AbortError') return; }
+    // Cuadrícula dinámica según cantidad
+    let cols=ETQ_COLS, rows=ETQ_ROWS;
+    if(cnt>ETQ_COLS*ETQ_ROWS){
+      cols=Math.ceil(Math.sqrt(cnt*(ETQ_COLS/ETQ_ROWS)));
+      rows=Math.ceil(cnt/cols);
+      if(cols*rows<cnt){ rows=Math.ceil(cnt/cols); }
     }
-    descargarBlob(blob,`etiquetas-${code}.pdf`);
-    toast('📄 PDF descargado ('+cnt+' etiquetas)','inf');
-    return;
+    const marg=Math.round(MARG_MM/25.4*DPI);
+    const etqWpx=Math.floor((CARTA_W_PX-2*marg)/cols);
+    const etqHpx=Math.floor((CARTA_H_PX-2*marg)/rows);
+    const rowsUsadas=Math.ceil(cnt/cols);
+    const colsUsadas=Math.min(cnt,cols);
+
+    // Hoja carta exacta con el bloque CENTRADO
+    const c=document.createElement('canvas');
+    c.width=CARTA_W_PX; c.height=CARTA_H_PX;
+    const x=c.getContext('2d');
+    x.fillStyle='#ffffff'; x.fillRect(0,0,c.width,c.height);
+    const bmp=await createImageBitmap(bl);
+    x.imageSmoothingEnabled=false;
+    const blockW=colsUsadas*etqWpx;
+    const blockH=rowsUsadas*etqHpx;
+    const offX=Math.round((CARTA_W_PX-blockW)/2);
+    const offY=Math.round((CARTA_H_PX-blockH)/2);
+    for(let i=0;i<cnt;i++){
+      const col=i%cols, row=Math.floor(i/cols);
+      x.drawImage(bmp, offX+col*etqWpx, offY+row*etqHpx, etqWpx, etqHpx);
+    }
+
+    const esMovil=/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+    if(esMovil){
+      toast('Generando PDF carta centrado...','inf');
+      const ok=await cargarJsPDF();
+      if(!ok){ toast('No se pudo cargar el generador de PDF','err'); return; }
+      const { jsPDF }=window.jspdf;
+      const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'letter'});
+      pdf.addImage(c,'PNG',0,0,CARTA_W_MM,CARTA_H_MM);
+      const blob=pdf.output('blob');
+      const file=new File([blob],`etiquetas-${code}.pdf`,{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        try{ await navigator.share({files:[file],title:'Etiquetas '+code+' ×'+cnt}); return; }
+        catch(e){ if(e&&e.name==='AbortError') return; }
+      }
+      descargarBlob(blob,`etiquetas-${code}.pdf`);
+      toast('📄 PDF descargado ('+cnt+' etiquetas)','inf');
+      return;
+    }
+    c.toBlob(b2=>{
+      const url=URL.createObjectURL(b2);
+      const w=window.open('','_blank');
+      if(!w){ descargarBlob(b2,`etiquetas-${code}-carta.png`); toast('Hoja descargada','inf'); return; }
+      w.document.write(`<!DOCTYPE html><html><head><title>Etiquetas ${code}</title>
+        <style>@page{size:${CARTA_W_MM}mm ${CARTA_H_MM}mm;margin:0}
+        html,body{margin:0;padding:0}
+        img{width:${CARTA_W_MM}mm;height:${CARTA_H_MM}mm;display:block;image-rendering:pixelated}</style>
+        </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
+      w.document.close();
+    },'image/png');
+  }catch(err){
+    toast('Error: '+err.message,'err');
   }
-  c.toBlob(b2=>{
-    const url=URL.createObjectURL(b2);
-    const w=window.open('','_blank');
-    if(!w){ descargarBlob(b2,`etiquetas-${code}-carta.png`); toast('Hoja descargada','inf'); return; }
-    w.document.write(`<!DOCTYPE html><html><head><title>Etiquetas ${code}</title>
-      <style>@page{size:${CARTA_W_MM}mm ${CARTA_H_MM}mm;margin:0}
-      html,body{margin:0;padding:0}
-      img{width:${CARTA_W_MM}mm;height:${CARTA_H_MM}mm;display:block;image-rendering:pixelated}</style>
-      </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
-    w.document.close();
-  },'image/png');
 }
 
 async function imprimirEtiqueta(){
