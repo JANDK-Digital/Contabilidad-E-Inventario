@@ -1488,61 +1488,98 @@ async function imprimirVarias(){
   const code=document.querySelector('#etqCanvasWrap svg')?.getAttribute('data-code')||'etiqueta';
   const n=parseInt(prompt('¿Cuántas copias? (1-'+ETQ_COLS*ETQ_ROWS+')','12'),10)||1;
   const cnt=Math.min(ETQ_COLS*ETQ_ROWS,Math.max(1,n));
+  const rows=Math.ceil(cnt/ETQ_COLS);
+  const colsUsadas=Math.min(cnt,ETQ_COLS);
 
-  // Hoja CARTA exacta a 300 DPI
+  // Hoja CARTA exacta @300DPI, con el bloque de etiquetas CENTRADO
   const c=document.createElement('canvas');
   c.width=CARTA_W_PX; c.height=CARTA_H_PX;
   const x=c.getContext('2d');
   x.fillStyle='#ffffff'; x.fillRect(0,0,c.width,c.height);
   const bmp=await createImageBitmap(bl);
   x.imageSmoothingEnabled=false;
-  const mpx=Math.round(MARG_MM/25.4*DPI);
+  const blockW=colsUsadas*ETQ_W_PX;
+  const blockH=rows*ETQ_H_PX;
+  const offX=Math.round((CARTA_W_PX-blockW)/2);
+  const offY=Math.round((CARTA_H_PX-blockH)/2);
   for(let i=0;i<cnt;i++){
     const col=i%ETQ_COLS, row=Math.floor(i/ETQ_COLS);
-    x.drawImage(bmp, mpx+col*ETQ_W_PX, mpx+row*ETQ_H_PX, ETQ_W_PX, ETQ_H_PX);
+    x.drawImage(bmp, offX+col*ETQ_W_PX, offY+row*ETQ_H_PX, ETQ_W_PX, ETQ_H_PX);
   }
-  const nombre=`etiquetas-${code}-carta.png`;
-  c.toBlob(async b2=>{
-    const esMovil=/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
-    if(esMovil){
-      // MÓVIL: menú nativo (incluye Imprimir) sin salir de la app
-      await imprimirDesdeMovil(b2,nombre);
-      toast('Elige "Imprimir" en el menú · papel Carta, márgenes "Ninguno"','inf');
-    } else {
-      // PC: ventana con diálogo de impresión automático
-      const url=URL.createObjectURL(b2);
-      const w=window.open('','_blank');
-      if(!w){ descargarBlob(b2,nombre); toast('Hoja descargada. Imprime con tamaño "Carta" y márgenes "Ninguno"','inf'); return; }
-      w.document.write(`<!DOCTYPE html><html><head><title>Etiquetas ${code}</title>
-        <style>@page{size:${CARTA_W_MM}mm ${CARTA_H_MM}mm;margin:0}
-        html,body{margin:0;padding:0}
-        img{width:${CARTA_W_MM}mm;height:${CARTA_H_MM}mm;display:block;image-rendering:pixelated}</style>
-        </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
-      w.document.close();
+
+  const esMovil=/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+  if(esMovil){
+    toast('Generando PDF carta centrado...','inf');
+    const ok=await cargarJsPDF();
+    if(!ok){ toast('No se pudo generar el PDF','err'); return; }
+    const { jsPDF }=window.jspdf;
+    const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'letter'});
+    pdf.addImage(c,'PNG',0,0,CARTA_W_MM,CARTA_H_MM);
+    const blob=pdf.output('blob');
+    const file=new File([blob],`etiquetas-${code}.pdf`,{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{
+        await navigator.share({files:[file],title:'Etiquetas '+code});
+        return;
+      }catch(e){ if(e&&e.name==='AbortError') return; }
     }
+    descargarBlob(blob,`etiquetas-${code}.pdf`);
+    toast('📄 PDF descargado. Ábrelo → menú ⋮ → Imprimir (sale centrado en carta)','inf');
+    return;
+  }
+  // PC: igual que antes (funcionaba bien)
+  c.toBlob(b2=>{
+    const url=URL.createObjectURL(b2);
+    const w=window.open('','_blank');
+    if(!w){ descargarBlob(b2,`etiquetas-${code}-carta.png`); toast('Hoja descargada. Imprime tamaño "Carta", márgenes "Ninguno"','inf'); return; }
+    w.document.write(`<!DOCTYPE html><html><head><title>Etiquetas ${code}</title>
+      <style>@page{size:${CARTA_W_MM}mm ${CARTA_H_MM}mm;margin:0}
+      html,body{margin:0;padding:0}
+      img{width:${CARTA_W_MM}mm;height:${CARTA_H_MM}mm;display:block;image-rendering:pixelated}</style>
+      </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
+    w.document.close();
   },'image/png');
 }
 
-function imprimirEtiqueta(){
-  buildEtiquetaSVGHiRes().then(async bl=>{
-    if(!bl) return;
-    const esMovil=/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
-    if(esMovil){
-      await imprimirDesdeMovil(bl,'etiqueta-individual.png');
-      toast('Elige "Imprimir" en el menú · márgenes "Ninguno"','inf');
-    } else {
-      const url=URL.createObjectURL(bl);
-      const w=window.open('','_blank');
-      if(!w){ descargarBlob(bl,'etiqueta-individual.png'); toast('Imagen descargada','inf'); return; }
-      const wmm=Math.round(ETQ_W_MM), hmm=Math.round(ETQ_H_MM);
-      w.document.write(`<!DOCTYPE html><html><head><title>Etiqueta</title>
-        <style>@page{size:${wmm}mm ${hmm}mm;margin:0}
-        html,body{margin:0;padding:0}
-        img{width:${wmm}mm;height:${hmm}mm;display:block;image-rendering:pixelated}</style>
-        </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
-      w.document.close();
+async function imprimirEtiqueta(){
+  const bl=await buildEtiquetaSVGHiRes();
+  if(!bl) return;
+  const c=document.createElement('canvas');
+  c.width=CARTA_W_PX; c.height=CARTA_H_PX;
+  const x=c.getContext('2d');
+  x.fillStyle='#ffffff'; x.fillRect(0,0,c.width,c.height);
+  const bmp=await createImageBitmap(bl);
+  x.imageSmoothingEnabled=false;
+  const offX=Math.round((CARTA_W_PX-ETQ_W_PX)/2);
+  const offY=Math.round((CARTA_H_PX-ETQ_H_PX)/2);
+  x.drawImage(bmp,offX,offY,ETQ_W_PX,ETQ_H_PX);
+  const esMovil=/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+  if(esMovil){
+    toast('Generando PDF carta...','inf');
+    const ok=await cargarJsPDF();
+    if(!ok){ toast('No se pudo generar el PDF','err'); return; }
+    const { jsPDF }=window.jspdf;
+    const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'letter'});
+    pdf.addImage(c,'PNG',0,0,CARTA_W_MM,CARTA_H_MM);
+    const blob=pdf.output('blob');
+    const file=new File([blob],'etiqueta.pdf',{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file],title:'Etiqueta'}); return; }
+      catch(e){ if(e&&e.name==='AbortError') return; }
     }
-  });
+    descargarBlob(blob,'etiqueta.pdf');
+    toast('📄 PDF descargado. Ábrelo → ⋮ → Imprimir','inf');
+    return;
+  }
+  const url=URL.createObjectURL(await new Promise(r=>c.toBlob(r,'image/png')));
+  const w=window.open('','_blank');
+  if(!w){ toast('Imagen descargada','inf'); return; }
+  w.document.write(`<!DOCTYPE html><html><head><title>Etiqueta</title>
+    <style>@page{size:${CARTA_W_MM}mm ${CARTA_H_MM}mm;margin:0}
+    html,body{margin:0;padding:0}
+    img{width:${CARTA_W_MM}mm;height:${CARTA_H_MM}mm;display:block;image-rendering:pixelated}</style>
+    </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
+  w.document.close();
 }
 
 async function descargarEtiqueta(){
@@ -2167,6 +2204,16 @@ async function enviarWA(){
   if(file) descargarBlob(file,`recibo-${reciboNumero()}.png`);
   window.open(`https://wa.me/${n}`,'_blank','noopener');
   toast('📎 En el chat: toca 📎 → la imagen sale en recientes','inf');
+}
+// ===== PDF TAMAÑO CARTA (se imprime 1:1, sin escalado) =====
+function cargarJsPDF(){
+  return new Promise(res=>{
+    if(window.jspdf&&window.jspdf.jsPDF) return res(true);
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload=()=>res(true); s.onerror=()=>res(false);
+    document.head.appendChild(s);
+  });
 }
 // ===== IMPRESIÓN MÓVIL: compartir hoja con el menú nativo del sistema =====
 async function imprimirDesdeMovil(blob, nombreArchivo){
