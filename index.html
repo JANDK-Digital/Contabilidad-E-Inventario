@@ -1343,11 +1343,36 @@ async function generarCodigoCloud(){
 async function verEtiqueta(){
   const nombre=$('pmName').value.trim();
   let code=$('pmCode').value.trim();
-  const esNuevo=!$('pmId').value;
+  const idForm=$('pmId').value;
+  const precioForm=parseFloat($('pmPrice').value)||0;
   if(!code && !nombre){ toast('Escribe primero el nombre del producto','wrn'); return; }
+
+  let precio=0;
+
+  if(idForm){
+    // Producto existente: prioriza el precio del formulario (actual) y respalda con la lista/BD
+    const p=products.find(x=>x.id===idForm);
+    precio=(parseFloat($('pmPrice').value)||0) || (p?Number(p.precio):0);
+    if(!precio && p){
+      // último recurso: consultar a la BD por si la lista está desactualizada
+      const { data }=await sb.from('productos').select('precio').eq('id',idForm).single();
+      if(data?.precio) precio=Number(data.precio);
+    }
+  } else if(code){
+    // Producto recién creado cuyo modal quedó sin id: buscar por código en la lista
+    const p=products.find(x=>String(x.codigo||'').trim()===code);
+    if(p) precio=Number(p.precio);
+    if(!precio){
+      const { data }=await sb.from('productos').select('precio').eq('codigo',code).maybeSingle();
+      if(data?.precio) precio=Number(data.precio);
+    }
+    if(!precio) precio=precioForm;
+  } else {
+    precio=precioForm;
+  }
+
   if(!code){
-    // Si es producto nuevo (aún no guardado), genera y muestra para confirmar
-    if(esNuevo){
+    if(!idForm){
       code=await generarCodigoCloud();
       $('pmCode').value=code;
       toast('🏷️ Código generado: '+code+' (se guarda al guardar el producto)','inf');
@@ -1356,9 +1381,8 @@ async function verEtiqueta(){
       return;
     }
   }
-  // Si el producto YA existe en la lista, usa su precio/nombre reales
-  const p=products.find(x=>x.id===$('pmId').value);
-  mostrarModalEtiqueta(nombre||(p?.nombre||'Producto'), code, p?p.price:parseFloat($('pmPrice').value)||0);
+
+  mostrarModalEtiqueta(nombre||(products.find(x=>x.id===idForm)?.nombre)||'Producto', code, precio);
 }
 async function guardarConCodigoAutomatico(payload, id, res){
   // Si el producto quedó sin código, se genera y actualiza después de guardar
@@ -1397,68 +1421,127 @@ function mostrarModalEtiqueta(nombre, code, precio){
     }catch(e){ $('etqCanvasWrap').innerHTML='<div style="padding:16px;color:var(--danger);font-size:13px">Este código no es válido para EAN-13. Usa uno numérico o cambia el formato.</div>'; }
   },60);
 }
-function svgEtiquetaAPNG(){
+// ===== ETIQUETAS EN HD — HOJA CARTA 215.9×279.4mm @300DPI =====
+const CARTA_W_MM=215.9, CARTA_H_MM=279.4, DPI=300;
+const CARTA_W_PX=Math.round(CARTA_W_MM/25.4*DPI);   // 2551 px
+const CARTA_H_PX=Math.round(CARTA_H_MM/25.4*DPI);   // 3300 px
+// Etiqueta: 4 columnas × 10 filas (estándar Avery 5160 aprox: 66×35mm c/u)
+const ETQ_COLS=4, ETQ_ROWS=10;
+const MARG_MM=8;                                     // margen físico de la hoja
+const ETQ_W_MM=(CARTA_W_MM-MARG_MM*2)/ETQ_COLS;      // ≈ 49.9mm
+const ETQ_H_MM=(CARTA_H_MM-MARG_MM*2)/ETQ_ROWS;      // ≈ 26.3mm
+const ETQ_W_PX=Math.round(ETQ_W_MM/25.4*DPI);
+const ETQ_H_PX=Math.round(ETQ_H_MM/25.4*DPI);
+
+async function svgEtiquetaAPNG(){
   const sv=document.querySelector('#etqCanvasWrap svg');
   if(!sv||!sv.hasAttribute('data-code')) return Promise.resolve(null);
   return new Promise(res=>{
     const xml=new XMLSerializer().serializeToString(sv);
     const img=new Image();
     img.onload=()=>{
+      // Etiqueta individual en HD @300DPI: ≈ 589×310 px
       const c=document.createElement('canvas');
-      c.width=680; c.height=340;
+      c.width=ETQ_W_PX; c.height=ETQ_H_PX;
       const x=c.getContext('2d');
-      x.fillStyle='#fff'; x.fillRect(0,0,680,340);
-      // Nombre del producto
-      x.fillStyle='#111'; x.font='700 26px Arial'; x.textAlign='center';
-      x.fillText(sv.getAttribute('data-nombre').slice(0,34),340,42);
-      // Código de barras
-      x.drawImage(img,90,60,500,200);
-      // Precio destacado
+      x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height);
+      x.fillStyle='#111';
+      const nombre=sv.getAttribute('data-nombre')||'';
       const precio=parseFloat(sv.getAttribute('data-precio'))||0;
-      if(precio>0){
-        x.fillStyle='#111'; x.font='800 40px Arial';
-        x.fillText(cop(precio),340,315);
-      }
+      // Nombre (hasta 2 líneas si es largo)
+      x.font='700 30px Arial'; x.textAlign='center';
+      const nom=nombre.slice(0,30);
+      x.fillText(nom,c.width/2,46);
+      if(nombre.length>30){ x.font='700 26px Arial'; x.fillText(nombre.slice(30,60),c.width/2,78); }
+      // Código de barras nítido
+      const barW=Math.round(c.width*0.86), barH=Math.round(c.height*0.52);
+      const barX=Math.round((c.width-barW)/2), barY=nombre.length>30?92:88;
+      x.imageSmoothingEnabled=false;         // barras nítidas sin suavizado
+      x.drawImage(img,barX,barY,barW,barH);
+      // Precio
+      if(precio>0){ x.font='800 52px Arial'; x.fillText(cop(precio),c.width/2,c.height-22); }
       c.toBlob(b=>res(b),'image/png');
     };
     img.onerror=()=>res(null);
     img.src='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(xml)));
   });
 }
-async function descargarEtiqueta(){
-  const bl=await svgEtiquetaAPNG();
-  if(!bl){ toast('No se pudo generar la imagen','err'); return; }
-  const code=document.querySelector('#etqCanvasWrap svg')?.getAttribute('data-code')||'etiqueta';
-  descargarBlob(bl,`etiqueta-${code}.png`);
-  toast('🏷️ Etiqueta descargada','suc');
+
+// Sincroniza el SVG para máxima nitidez (ancho grande antes de convertir)
+async function buildEtiquetaSVGHiRes(){
+  const sv=document.querySelector('#etqCanvasWrap svg');
+  if(!sv) return null;
+  // Regenerar el barcode dentro del SVG con más resolución
+  try{
+    JsBarcode(sv, sv.getAttribute('data-code'), {
+      format:'EAN13', width:4, height:110, fontSize:22, textMargin:4,
+      displayValue:true, background:'#ffffff', lineColor:'#000000'
+    });
+    sv.setAttribute('data-nombre',sv.getAttribute('data-nombre')||'');
+  }catch(e){}
+  return await svgEtiquetaAPNG();
 }
+
 async function imprimirVarias(){
-  const bl=await svgEtiquetaAPNG();
-  if(!bl) return;
+  const bl=await buildEtiquetaSVGHiRes();
+  if(!bl){ toast('No se pudo generar la etiqueta','err'); return; }
   const code=document.querySelector('#etqCanvasWrap svg')?.getAttribute('data-code')||'etiqueta';
-  const n=parseInt(prompt('¿Cuántas copias? (1-96)','12'),10)||1;
-  const cnt=Math.min(96,Math.max(1,n));
+  const n=parseInt(prompt('¿Cuántas copias? (1-'+ETQ_COLS*ETQ_ROWS+')','12'),10)||1;
+  const cnt=Math.min(ETQ_COLS*ETQ_ROWS,Math.max(1,n));
+
+  // Hoja CARTA exacta a 300 DPI
   const c=document.createElement('canvas');
-  c.width=1600; c.height=Math.ceil(cnt/4)*320;
-  const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height);
+  c.width=CARTA_W_PX; c.height=CARTA_H_PX;
+  const x=c.getContext('2d');
+  x.fillStyle='#ffffff'; x.fillRect(0,0,c.width,c.height);
   const bmp=await createImageBitmap(bl);
+  x.imageSmoothingEnabled=false;               // mantiene barras perfectamente definidas
+  const mpx=Math.round(MARG_MM/25.4*DPI);
   for(let i=0;i<cnt;i++){
-    const col=i%4, row=Math.floor(i/4);
-    x.drawImage(bmp, 20+col*390, 10+row*320, 370, 300);
+    const col=i%ETQ_COLS, row=Math.floor(i/ETQ_COLS);
+    x.drawImage(bmp,
+      mpx+col*ETQ_W_PX,
+      mpx+row*ETQ_H_PX,
+      ETQ_W_PX, ETQ_H_PX);
   }
   c.toBlob(b2=>{
-    const a=document.createElement('a'); a.href=URL.createObjectURL(b2);
-    a.download=`etiquetas-${code}.png`; a.click();
-    toast('🖨️ Hoja con '+cnt+' etiquetas descargada','suc');
+    const url=URL.createObjectURL(b2);
+    // Ventana de impresión dedicada con tamaño carta real y sin márgenes
+    const w=window.open('','_blank');
+    if(!w){ descargarBlob(b2,`etiquetas-${code}-carta.png`); toast('Hoja descargada. Ábrela e imprime con tamaño "Carta" y márgenes en "Ninguno"','inf'); return; }
+    w.document.write(`<!DOCTYPE html><html><head><title>Etiquetas ${code}</title>
+      <style>@page{size:${CARTA_W_MM}mm ${CARTA_H_MM}mm;margin:0}
+      html,body{margin:0;padding:0}
+      img{width:${CARTA_W_MM}mm;height:${CARTA_H_MM}mm;display:block;image-rendering:pixelated}</style>
+      </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
+    w.document.close();
+    toast('🖨️ Usa tamaño "Carta" y márgenes "Ninguno" en el diálogo','inf');
   },'image/png');
 }
+
 function imprimirEtiqueta(){
-  const bl=svgEtiquetaAPNG();
-  bl.then(b=>{ if(!b) return;
-    const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='etiqueta-temp.png'; a.style.display='none';
-    document.body.appendChild(a); a.click(); a.remove();
-    toast('Imagen descargada: ábrela y usa Imprimir','inf');
+  buildEtiquetaSVGHiRes().then(bl=>{
+    if(!bl) return;
+    const w=window.open('','_blank');
+    if(!w){ descargarBlob(bl,'etiqueta-individual.png'); toast('Imagen descargada','inf'); return; }
+    const url=URL.createObjectURL(bl);
+    const wmm=Math.round(ETQ_W_MM), hmm=Math.round(ETQ_H_MM);
+    w.document.write(`<!DOCTYPE html><html><head><title>Etiqueta</title>
+      <style>@page{size:${wmm}mm ${hmm}mm;margin:0}
+      html,body{margin:0;padding:0}
+      img{width:${wmm}mm;height:${hmm}mm;display:block;image-rendering:pixelated}</style>
+      </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
+    w.document.close();
+    toast('🖨️ Imprime con márgenes en "Ninguno"','inf');
   });
+}
+
+async function descargarEtiqueta(){
+  const bl=await buildEtiquetaSVGHiRes();
+  if(!bl){ toast('No se pudo generar','err'); return; }
+  const code=document.querySelector('#etqCanvasWrap svg')?.getAttribute('data-code')||'etiqueta';
+  descargarBlob(bl,`etiqueta-${code}-hd.png`);
+  toast('🏷️ Etiqueta HD descargada (300 DPI)','suc');
 }
 function previewBrandText(){ draftBrand.nombre=$('bName').value||'MiNegocio'; draftBrand.subtitulo=$('bSub').value||'Contabilidad & Stock'; applyBrandDOM(draftBrand); }
 function pickCustomColor(hex){ draftBrand.tema.themeId='custom'; draftBrand.tema.customColor=normHex(hex); applyTheme(draftBrand.tema); renderBrandForm(); }
