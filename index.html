@@ -1495,44 +1495,53 @@ async function imprimirVarias(){
   const x=c.getContext('2d');
   x.fillStyle='#ffffff'; x.fillRect(0,0,c.width,c.height);
   const bmp=await createImageBitmap(bl);
-  x.imageSmoothingEnabled=false;               // mantiene barras perfectamente definidas
+  x.imageSmoothingEnabled=false;
   const mpx=Math.round(MARG_MM/25.4*DPI);
   for(let i=0;i<cnt;i++){
     const col=i%ETQ_COLS, row=Math.floor(i/ETQ_COLS);
-    x.drawImage(bmp,
-      mpx+col*ETQ_W_PX,
-      mpx+row*ETQ_H_PX,
-      ETQ_W_PX, ETQ_H_PX);
+    x.drawImage(bmp, mpx+col*ETQ_W_PX, mpx+row*ETQ_H_PX, ETQ_W_PX, ETQ_H_PX);
   }
-  c.toBlob(b2=>{
-    const url=URL.createObjectURL(b2);
-    // Ventana de impresión dedicada con tamaño carta real y sin márgenes
-    const w=window.open('','_blank');
-    if(!w){ descargarBlob(b2,`etiquetas-${code}-carta.png`); toast('Hoja descargada. Ábrela e imprime con tamaño "Carta" y márgenes en "Ninguno"','inf'); return; }
-    w.document.write(`<!DOCTYPE html><html><head><title>Etiquetas ${code}</title>
-      <style>@page{size:${CARTA_W_MM}mm ${CARTA_H_MM}mm;margin:0}
-      html,body{margin:0;padding:0}
-      img{width:${CARTA_W_MM}mm;height:${CARTA_H_MM}mm;display:block;image-rendering:pixelated}</style>
-      </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
-    w.document.close();
-    toast('🖨️ Usa tamaño "Carta" y márgenes "Ninguno" en el diálogo','inf');
+  const nombre=`etiquetas-${code}-carta.png`;
+  c.toBlob(async b2=>{
+    const esMovil=/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+    if(esMovil){
+      // MÓVIL: menú nativo (incluye Imprimir) sin salir de la app
+      await imprimirDesdeMovil(b2,nombre);
+      toast('Elige "Imprimir" en el menú · papel Carta, márgenes "Ninguno"','inf');
+    } else {
+      // PC: ventana con diálogo de impresión automático
+      const url=URL.createObjectURL(b2);
+      const w=window.open('','_blank');
+      if(!w){ descargarBlob(b2,nombre); toast('Hoja descargada. Imprime con tamaño "Carta" y márgenes "Ninguno"','inf'); return; }
+      w.document.write(`<!DOCTYPE html><html><head><title>Etiquetas ${code}</title>
+        <style>@page{size:${CARTA_W_MM}mm ${CARTA_H_MM}mm;margin:0}
+        html,body{margin:0;padding:0}
+        img{width:${CARTA_W_MM}mm;height:${CARTA_H_MM}mm;display:block;image-rendering:pixelated}</style>
+        </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
+      w.document.close();
+    }
   },'image/png');
 }
 
 function imprimirEtiqueta(){
-  buildEtiquetaSVGHiRes().then(bl=>{
+  buildEtiquetaSVGHiRes().then(async bl=>{
     if(!bl) return;
-    const w=window.open('','_blank');
-    if(!w){ descargarBlob(bl,'etiqueta-individual.png'); toast('Imagen descargada','inf'); return; }
-    const url=URL.createObjectURL(bl);
-    const wmm=Math.round(ETQ_W_MM), hmm=Math.round(ETQ_H_MM);
-    w.document.write(`<!DOCTYPE html><html><head><title>Etiqueta</title>
-      <style>@page{size:${wmm}mm ${hmm}mm;margin:0}
-      html,body{margin:0;padding:0}
-      img{width:${wmm}mm;height:${hmm}mm;display:block;image-rendering:pixelated}</style>
-      </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
-    w.document.close();
-    toast('🖨️ Imprime con márgenes en "Ninguno"','inf');
+    const esMovil=/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+    if(esMovil){
+      await imprimirDesdeMovil(bl,'etiqueta-individual.png');
+      toast('Elige "Imprimir" en el menú · márgenes "Ninguno"','inf');
+    } else {
+      const url=URL.createObjectURL(bl);
+      const w=window.open('','_blank');
+      if(!w){ descargarBlob(bl,'etiqueta-individual.png'); toast('Imagen descargada','inf'); return; }
+      const wmm=Math.round(ETQ_W_MM), hmm=Math.round(ETQ_H_MM);
+      w.document.write(`<!DOCTYPE html><html><head><title>Etiqueta</title>
+        <style>@page{size:${wmm}mm ${hmm}mm;margin:0}
+        html,body{margin:0;padding:0}
+        img{width:${wmm}mm;height:${hmm}mm;display:block;image-rendering:pixelated}</style>
+        </head><body><img src="${url}" onload="setTimeout(()=>{window.print()},400)"></body></html>`);
+      w.document.close();
+    }
   });
 }
 
@@ -2158,6 +2167,24 @@ async function enviarWA(){
   if(file) descargarBlob(file,`recibo-${reciboNumero()}.png`);
   window.open(`https://wa.me/${n}`,'_blank','noopener');
   toast('📎 En el chat: toca 📎 → la imagen sale en recientes','inf');
+}
+// ===== IMPRESIÓN MÓVIL: compartir hoja con el menú nativo del sistema =====
+async function imprimirDesdeMovil(blob, nombreArchivo){
+  const file=new File([blob],nombreArchivo,{type:'image/png'});
+  // El menú nativo de Android incluye "Imprimir" cuando se comparte una imagen
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{
+      await navigator.share({files:[file],title:nombreArchivo});
+      return true;
+    }catch(e){
+      if(e&&e.name==='AbortError') return true; // usuario cerró el menú
+      // si falló el share con archivos, cae al método de abajo
+    }
+  }
+  // Respaldo: descargar y guiar al usuario
+  descargarBlob(blob,nombreArchivo);
+  toast('📸 Imagen descargada. Ábrela desde tu galería → Menú ⋮ → Imprimir','inf');
+  return true;
 }
 async function descargarRecibo(){
   if(!reciboActual)return;
