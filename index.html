@@ -281,6 +281,42 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
   display:flex;gap:8px;margin-bottom:10px;
 }
 .venta-actions-top .btn{height:42px;font-size:13px;padding:0 12px;flex:1}
+
+/* CIERRE DE CAJA */
+.cierre-head{background:var(--grad-primary);color:var(--on-primary);border-radius:16px;padding:20px;text-align:center;margin-bottom:16px}
+.cierre-head .ch-fecha{font-size:12px;opacity:.85;text-transform:uppercase;letter-spacing:1px}
+.cierre-head .ch-total{font-size:36px;font-weight:800;margin:6px 0 2px}
+.cierre-head .ch-sub{font-size:12px;opacity:.85}
+.metodo-box{background:#fff;border-radius:14px;padding:16px;display:flex;align-items:center;gap:12px;box-shadow:var(--shadow-sm);margin-bottom:10px}
+.metodo-box .mb-ic{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0}
+.metodo-box .mb-info{flex:1}
+.metodo-box .mb-info h4{font-size:14px;font-weight:700;color:var(--dark)}
+.metodo-box .mb-info p{font-size:11px;color:var(--gray-500);margin-top:2px}
+.metodo-box .mb-val{font-size:19px;font-weight:800}
+.vend-cierre{background:#fff;border-radius:14px;padding:13px 15px;box-shadow:var(--shadow-sm);display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.vend-cierre strong{font-size:14px}
+.vend-cierre .vc-sub{font-size:11px;color:var(--gray-500)}
+.fecha-row{display:flex;gap:8px;align-items:center;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:var(--shadow-sm);margin-bottom:14px;flex-wrap:wrap}
+.fecha-row input{flex:1;min-width:150px;height:42px}
+.fecha-row .btn{height:42px;padding:0 14px;font-size:12px}
+
+/* ESCÁNER DE CÓDIGO DE BARRAS */
+.scan-ov{position:fixed;inset:0;background:#000;z-index:2500;display:none}
+.scan-ov.show{display:block}
+.scan-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan-frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(78%,420px);height:190px;pointer-events:none}
+.scan-frame::before{content:'';position:absolute;inset:0;border:3px solid rgba(255,255,255,.4);border-radius:16px;box-shadow:0 0 0 2000px rgba(0,0,0,.45)}
+.scan-line{position:absolute;left:6%;right:6%;height:2px;background:var(--accent);border-radius:2px;box-shadow:0 0 8px var(--accent);animation:scanMove 2.2s ease-in-out infinite}
+@keyframes scanMove{0%,100%{top:10%}50%{top:88%}}
+.scan-hdr{position:absolute;top:0;left:0;right:0;z-index:5;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(0,0,0,.7),transparent)}
+.scan-title{color:#fff;font:700 14px 'Inter',sans-serif;display:flex;align-items:center;gap:8px}
+.scan-close{width:40px;height:40px;border-radius:12px;border:none;background:rgba(255,255,255,.22);color:#fff;font-size:16px;cursor:pointer}
+.scan-foot{position:absolute;bottom:0;left:0;right:0;z-index:5;padding:14px 16px calc(14px + env(safe-area-inset-bottom));text-align:center;background:linear-gradient(0deg,rgba(0,0,0,.7),transparent)}
+.scan-foot p{color:#fff;font-size:12px;font-weight:600;opacity:.9;margin:0}
+.scan-last{color:#55EFC4;font-weight:700;font-size:13px;min-height:18px;margin-top:6px}
+.scan-err{display:none;background:rgba(225,112,85,.92);color:#fff;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:600;text-align:center;margin-bottom:8px}
+.scan-err.show{display:block}
+
 </style>
 <style id="dynTheme"></style>
 </head>
@@ -570,6 +606,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
           <button class="qa-btn" onclick="openMovModal('sell')"><div class="qa-ic" style="background:var(--grad-success)"><i class="fas fa-cash-register"></i></div><div><h4>Registrar Venta</h4><p>Efectivo o transferencia</p></div></button>
           <button class="qa-btn admin-only" onclick="openMovModal('buy')"><div class="qa-ic" style="background:var(--grad-info)"><i class="fas fa-truck"></i></div><div><h4>Registrar Compra</h4><p>Entrada de stock</p></div></button>
           <button class="qa-btn" onclick="switchTab('reports')"><div class="qa-ic" style="background:var(--grad-pink)"><i class="fas fa-chart-bar"></i></div><div><h4>Ver Reportes</h4><p>Estadísticas al día</p></div></button>
+          <button class="qa-btn" onclick="abrirCierreCaja()"><div class="qa-ic" style="background:var(--grad-gold)"><i class="fas fa-cash-register"></i></div><div><h4>Cierre de Caja</h4><p>Cuánto entró hoy</p></div></button>
         </div>
         <div class="two-col">
           <div><div class="sec-head"><h2>📋 Movimientos Recientes</h2><button class="see-all" onclick="switchTab('sales')">Ver todo →</button></div><div class="stack" id="dRecentMovs"></div></div>
@@ -715,7 +752,12 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 <div class="modal-ov" id="prodModal"><div class="modal-box"><div class="modal-h"><h2 id="pmTitle">Nuevo Producto</h2><button class="modal-x" onclick="closeM('prodModal')"><i class="fas fa-times"></i></button></div><div class="modal-b">
   <input type="hidden" id="pmId">
   <div class="fg"><label class="fl">Nombre del Producto</label><input class="fi" id="pmName" placeholder="Ej: Camiseta Nike"></div>
-  <div class="fg"><label class="fl">Código / SKU</label><input class="fi" id="pmCode" placeholder="Ej: CAM-001"></div>
+  <div class="fg"><label class="fl">🏷️ Código / SKU (escríbelo o escanea el código de barras)</label>
+  <div style="display:flex;gap:8px">
+    <input class="fi" id="pmCode" placeholder="Ej: 7701234567890" style="flex:1">
+    <button type="button" class="btn btn-soft" onclick="abrirEscanner('codigo')" style="width:52px;padding:0;flex-shrink:0" title="Escanear"><i class="fas fa-barcode"></i></button>
+  </div>
+</div>
   <div class="frow"><div class="fg"><label class="fl">Precio Compra (COP)</label><input type="number" class="fi" id="pmCost" min="0" step="100"></div><div class="fg"><label class="fl">Precio Venta (COP)</label><input type="number" class="fi" id="pmPrice" min="0" step="100"></div></div>
   <div class="frow"><div class="fg"><label class="fl">Stock</label><input type="number" class="fi" id="pmStock" min="0"></div><div class="fg"><label class="fl">Stock Mínimo</label><input type="number" class="fi" id="pmMin" min="0" value="5"></div></div>
   <div class="fg"><label class="fl">Categoría</label><div style="display:flex;gap:8px"><select class="fs" id="pmCat"></select><button class="btn btn-soft" onclick="openCatsModal()">+</button></div></div>
@@ -742,6 +784,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
     <div id="mmInfo" class="hidden" style="background:var(--gray-100);padding:12px;border-radius:11px;margin-bottom:13px;font-size:12px;line-height:1.8"></div>
   </div>
   <div id="ventaCartFields" style="display:none">
+    <button type="button" class="btn btn-soft" style="width:100%;margin-bottom:10px;height:46px;font-size:14px" onclick="abrirEscanner('cart')"><i class="fas fa-barcode"></i> Escanear código de barras</button>
     <div class="fg"><label class="fl">Agregar producto al carrito</label>
       <div style="display:flex;gap:8px">
         <select class="fs" id="cartProd" onchange="onCartProdChange()" style="flex:1"></select>
@@ -794,6 +837,34 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 <div id="printArea" style="display:none"></div>
 <!-- MODAL DETALLE DE VENTA (SOLO ADMIN) -->
 <div class="modal-ov" id="detalleModal"><div class="modal-box" style="max-width:440px"><div class="modal-h"><h2>🔍 Detalle de la Venta</h2><button class="modal-x" onclick="closeM('detalleModal')"><i class="fas fa-times"></i></button></div><div class="modal-b" id="detalleBody"></div></div></div>
+<!-- MODAL CIERRE DE CAJA -->
+<div class="modal-ov" id="cierreModal"><div class="modal-box" style="max-width:480px"><div class="modal-h"><h2>🧾 Cierre de Caja</h2><button class="modal-x" onclick="closeM('cierreModal')"><i class="fas fa-times"></i></button></div><div class="modal-b">
+  <div class="fecha-row">
+    <label style="font-size:12px;font-weight:700">📅 Día:</label>
+    <input type="date" class="fi" id="cierreFecha" onchange="renderCierre()">
+    <button class="btn btn-soft" onclick="$('cierreFecha').value=new Date().toLocaleDateString('en-CA');renderCierre()">Hoy</button>
+  </div>
+  <div id="cierreBody"></div>
+    <button class="btn btn-suc" style="width:100%;height:48px;font-size:15px;margin-top:12px" onclick="compartirCierre()"><i class="fas fa-share-alt"></i> Compartir imagen del cierre</button>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px">
+    <button class="btn btn-soft" onclick="descargarCierre()"><i class="fas fa-download"></i> Descargar HD</button>
+    <button class="btn btn-out" onclick="compartirCierreTexto()"><i class="fab fa-whatsapp"></i> Texto por WhatsApp</button>
+  </div>
+</div></div></div>
+<!-- ESCÁNER DE CÓDIGO DE BARRAS -->
+<div class="scan-ov" id="scanOv">
+  <video id="scanVideo" class="scan-video" playsinline muted autoplay></video>
+  <div class="scan-frame"><div class="scan-line"></div></div>
+  <div class="scan-hdr">
+    <div class="scan-title"><i class="fas fa-barcode"></i> <span id="scanTitleTxt">Escanear producto</span></div>
+    <button class="scan-close" onclick="cerrarEscanner()"><i class="fas fa-times"></i></button>
+  </div>
+  <div class="scan-foot">
+    <div class="scan-err" id="scanErr"></div>
+    <p>Apunta al código de barras · se agrega solo al carrito</p>
+    <div class="scan-last" id="scanLast"></div>
+  </div>
+</div>
 <div class="toast" id="toast"><i id="tIc" class="fas fa-check-circle"></i><span id="tMsg"></span></div>
 
 <script>
@@ -1557,6 +1628,93 @@ function renderCart(){
     : '<div style="padding:16px;text-align:center;color:var(--gray-500);font-size:12px">Agrega productos con el botón +</div>';
    actualizarBarraCarrito();
 }
+// ===== ESCÁNER DE CÓDIGO DE BARRAS =====
+let scanTarget='cart', scanStream=null, scanTimer=null, lastScan={code:'',t:0}, zxingReader=null;
+
+function beepOk(){ try{ const ctx=new (window.AudioContext||window.webkitAudioContext)(); const o=ctx.createOscillator(),g=ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.type='square'; o.frequency.value=900; g.gain.setValueAtTime(0.06,ctx.currentTime); o.start(); setTimeout(()=>{o.stop();ctx.close();},130); }catch(e){} }
+function cargarZXing(){ return new Promise(res=>{ if(window.ZXing) return res(true); const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'; s.onload=()=>res(true); s.onerror=()=>res(false); document.head.appendChild(s); }); }
+
+async function abrirEscanner(modo){
+  scanTarget=modo||'cart';
+  $('scanTitleTxt').textContent = scanTarget==='cart' ? 'Escanear producto' : 'Escanear código del producto';
+  $('scanErr').classList.remove('show'); $('scanLast').textContent='';
+  $('scanOv').classList.add('show');
+  if(!navigator.mediaDevices?.getUserMedia){ mostrarScanErr('Tu navegador no permite usar la cámara. Busca el producto manualmente.'); return; }
+  if('BarcodeDetector' in window){
+    try{
+      scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+      const v=$('scanVideo'); v.srcObject=scanStream; await v.play();
+      iniciarDeteccionNativa();
+      return;
+    }catch(e){ mostrarScanErr('No se pudo abrir la cámara. Revisa el permiso de cámara e inténtalo de nuevo.'); return; }
+  }
+  iniciarZXing();
+}
+function mostrarScanErr(msg){ const e=$('scanErr'); e.textContent=msg; e.classList.add('show'); }
+async function iniciarDeteccionNativa(){
+  try{
+    const fmts=await BarcodeDetector.getSupportedFormats();
+    const quiero=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','codabar','qr_code'].filter(f=>fmts.includes(f));
+    const detector=new BarcodeDetector({formats:quiero.length?quiero:undefined});
+    const v=$('scanVideo');
+    const loop=async()=>{
+      if(!$('scanOv').classList.contains('show')) return;
+      try{ const codes=await detector.detect(v); if(codes&&codes.length) procesarCodigo(codes[0].rawValue); }catch(e){}
+      scanTimer=setTimeout(loop,250);
+    };
+    loop();
+  }catch(e){ iniciarZXing(); }
+}
+async function iniciarZXing(){
+  const ok=await cargarZXing();
+  if(!ok||!window.ZXing||!ZXing.BrowserMultiFormatReader){ mostrarScanErr('Este navegador no soporta el escáner. Usa Chrome (Android) o busca el producto manualmente.'); return; }
+  try{
+    zxingReader=new ZXing.BrowserMultiFormatReader();
+    zxingReader.decodeFromConstraints({video:{facingMode:'environment'}},$('scanVideo'),(result)=>{ if(result&&result.getText) procesarCodigo(result.getText()); });
+  }catch(e){ mostrarScanErr('No se pudo iniciar el lector de códigos.'); }
+}
+function procesarCodigo(raw){
+  if(!raw) return;
+  const code=String(raw).trim();
+  const ahora=Date.now();
+  if(code===lastScan.code && ahora-lastScan.t<1800) return;
+  lastScan={code,t:ahora};
+  if(scanTarget==='codigo'){
+    const inp=$('pmCode'); if(inp) inp.value=code;
+    beepOk(); if(navigator.vibrate) navigator.vibrate(60);
+    toast('📸 Código capturado: '+code,'suc');
+    cerrarEscanner();
+    return;
+  }
+  const p=products.find(x=>String(x.codigo||'').trim().toLowerCase()===code.toLowerCase());
+  if(!p){
+    $('scanLast').textContent='⚠️ '+code+' no registrado';
+    mostrarScanErr('No hay producto con el código "'+code+'". Regístralo en Productos usando ese código.');
+    setTimeout(()=>$('scanErr').classList.remove('show'),4000);
+    return;
+  }
+  const qty=Math.max(1,parseInt($('cartQty').value,10)||1);
+  const ya=carrito.find(c=>c.producto_id===p.id)?.cantidad||0;
+  if(ya+qty>p.stock){
+    $('scanLast').textContent='⚠️ '+p.nombre+': solo '+p.stock+' uds';
+    if(navigator.vibrate) navigator.vibrate(120);
+    return;
+  }
+  const ex=carrito.find(c=>c.producto_id===p.id);
+  if(ex){ ex.cantidad+=qty; } else { carrito.push({producto_id:p.id,nombre:p.nombre,codigo:p.codigo||'S/C',precio:Number(p.precio),cantidad:qty,stock_max:p.stock}); }
+  renderCart();
+  beepOk(); if(navigator.vibrate) navigator.vibrate(60);
+  $('scanLast').textContent='✅ '+p.nombre+' ×'+qty+' · Total carrito: '+cop(carrito.reduce((s,c)=>s+c.precio*c.cantidad,0));
+  $('cartQty').value=1;
+}
+function cerrarEscanner(){
+  $('scanOv').classList.remove('show');
+  if(scanTimer){ clearTimeout(scanTimer); scanTimer=null; }
+  if(zxingReader){ try{ zxingReader.reset(); }catch(e){} zxingReader=null; }
+  if(scanStream){ scanStream.getTracks().forEach(t=>t.stop()); scanStream=null; }
+  const v=$('scanVideo'); if(v) v.srcObject=null;
+  lastScan={code:'',t:0};
+}
 function openMovModal(type){
   if(type==='buy'&&!canAdmin()){requestAdminUnlock(()=>openMovModal('buy'));return;}
   movType=type; payMethod='cash'; carrito=[];
@@ -1804,6 +1962,162 @@ function exportCSV(type){
   if(type==='products'||type==='all'){csv+='PRODUCTOS\nNombre,Codigo,Costo COP,Precio Venta COP,Stock,Stock Min,Categoria,Fecha Compra,Hora Compra,Notas\n';products.forEach(p=>{csv+=[qcsv(p.nombre),qcsv(p.codigo),p.costo,p.precio,p.stock,p.stock_min,qcsv(catMeta(p.categoria_id).nombre),qcsv(fmtDate(p.fecha_compra)),qcsv(fmtTime(p.fecha_compra)),qcsv(p.notas)].join(',')+'\n';});csv+='\n';}
   if(type==='sales'||type==='all'){csv+='MOVIMIENTOS\nTipo,Metodo Pago,Producto,Codigo,Cantidad,Precio Unit COP,Total COP,Fecha,Hora Exacta,Notas\n';movs.forEach(m=>{csv+=[qcsv(m.tipo==='sell'?'Venta':'Compra'),qcsv(m.metodo_pago==='cash'?'Efectivo':m.metodo_pago==='transfer'?'Transferencia':'N/A'),qcsv(m.producto_nombre),qcsv(m.producto_codigo),m.cantidad,m.precio_unitario,m.total,qcsv(fmtDate(m.creado_en)),qcsv(fmtTime(m.creado_en)),qcsv(m.notas)].join(',')+'\n';});}
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})); a.download=`${(draftBrand.nombre||'negocio').toLowerCase().replace(/[^a-z0-9]/g,'_')}_${type}_${new Date().toLocaleDateString('en-CA')}.csv`; a.click(); closeM('exportModal'); toast('CSV exportado','suc');
+}
+// ===== CIERRE DE CAJA DIARIO =====
+function diaDe(fechaISO){ const d=new Date(fechaISO); const off=d.getTimezoneOffset(); return new Date(d.getTime()-off*60000).toLocaleDateString('en-CA'); }
+async function abrirCierreCaja(){
+  $('cierreFecha').value=new Date().toLocaleDateString('en-CA');
+  $('cierreModal').classList.add('show');
+  await renderCierre();
+}
+async function renderCierre(){
+  const fecha=$('cierreFecha').value;
+  if(!fecha) return;
+  const inicio=fecha+'T00:00:00', fin=fecha+'T23:59:59.999';
+  const adm=canAdmin();
+  $('cierreBody').innerHTML='<div class="empty">Calculando...</div>';
+  const [{data:ventasHoy},{data:movsHoy}]=await Promise.all([
+    sb.from('ventas').select('*').gte('creado_en',inicio).lte('creado_en',fin).order('creado_en',{ascending:false}),
+    sb.from('movimientos').select('*').gte('creado_en',inicio).lte('creado_en',fin).eq('tipo','sell').order('creado_en',{ascending:false})
+  ]);
+  const lista=[];
+  (ventasHoy||[]).forEach(v=>{ lista.push({metodo:v.metodo_pago,total:Number(v.total),vend:v.vendedor_nombre||'—',creado_en:v.creado_en}); });
+  (movsHoy||[]).forEach(m=>{ lista.push({metodo:m.metodo_pago||'cash',total:Number(m.total),vend:m.vendedor_nombre||'—',creado_en:m.creado_en}); });
+  if(!lista.length){
+    $('cierreBody').innerHTML=`<div class="empty"><div style="font-size:40px;margin-bottom:8px">🌙</div><strong>No hubo ventas este día</strong><br><span style="font-size:12px">${fmtDate(fecha)}</span></div>`;
+    return;
+  }
+  const sum=m=>lista.filter(x=>x.metodo===m).reduce((s,x)=>s+x.total,0);
+  const cnt=m=>lista.filter(x=>x.metodo===m).length;
+  const cash=sum('cash'), transf=sum('transfer'), total=cash+transf;
+  const totalVentas=lista.length;
+  let uds=0; const prodMap={};
+  const ids=(ventasHoy||[]).map(v=>v.id);
+  if(ids.length){
+    const {data:its}=await sb.from('venta_items').select('*').in('venta_id',ids);
+    (its||[]).forEach(i=>{ uds+=i.cantidad; prodMap[i.producto_nombre]=(prodMap[i.producto_nombre]||0)+i.cantidad; });
+  }
+  (movsHoy||[]).forEach(m=>{ uds+=m.cantidad; prodMap[m.producto_nombre]=(prodMap[m.producto_nombre]||0)+m.cantidad; });
+  const horas={}; lista.forEach(x=>{ const h=new Date(x.creado_en).getHours(); horas[h]=(horas[h]||0)+x.total; });
+  const horaPico=Object.entries(horas).sort((a,b)=>b[1]-a[1])[0];
+  const topProds=Object.entries(prodMap).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  let vendedores=[]; let htmlVend='';
+  if(adm){
+    const byV={};
+    lista.forEach(x=>{ const k=x.vend||'—'; byV[k]=byV[k]||{tot:0,n:0}; byV[k].tot+=x.total; byV[k].n++; });
+    vendedores=Object.entries(byV).sort((a,b)=>b[1].tot-a[1].tot);
+    const medal=['🥇','🥈','🥉'];
+    htmlVend=`<div class="sec-head" style="margin:14px 0 8px"><h2 style="font-size:14px">👥 Por vendedor</h2></div>`+
+      vendedores.map(([n,d],i)=>`<div class="vend-cierre"><div><strong>${medal[i]||'•'} ${esc(n)}</strong><div class="vc-sub">${d.n} venta${d.n===1?'':'s'}</div></div><span style="font-weight:800;color:var(--primary)">${cop(d.tot)}</span></div>`).join('');
+  }
+  $('cierreBody').innerHTML=`
+    <div class="cierre-head">
+      <div class="ch-fecha">📅 ${fmtDate(fecha)}</div>
+      <div class="ch-total">${cop(total)}</div>
+      <div class="ch-sub">${totalVentas} venta${totalVentas===1?'':'s'} · ${uds} unidades</div>
+    </div>
+    <div class="metodo-box"><div class="mb-ic" style="background:#E8FFF5;color:var(--success)"><i class="fas fa-money-bill-wave"></i></div><div class="mb-info"><h4>💵 Efectivo</h4><p>${cnt('cash')} venta${cnt('cash')===1?'':'s'}</p></div><div class="mb-val" style="color:var(--success)">${cop(cash)}</div></div>
+    <div class="metodo-box"><div class="mb-ic" style="background:#E8F0FF;color:#0984E3"><i class="fas fa-university"></i></div><div class="mb-info"><h4>🏦 Transferencia</h4><p>${cnt('transfer')} venta${cnt('transfer')===1?'':'s'}</p></div><div class="mb-val" style="color:#0984E3">${cop(transf)}</div></div>
+    ${horaPico?`<div class="metodo-box"><div class="mb-ic" style="background:#FFF8E1;color:#E67E22"><i class="fas fa-clock"></i></div><div class="mb-info"><h4>⏰ Hora pico</h4><p>Mayor movimiento</p></div><div class="mb-val" style="font-size:15px">${horaPico[0]}:00 — ${cop(horaPico[1])}</div></div>`:''}
+    ${htmlVend}
+    <div class="sec-head" style="margin:14px 0 8px"><h2 style="font-size:14px">📦 Productos vendidos</h2></div>
+    ${topProds.length?topProds.map(([n,q])=>`<div class="vend-cierre"><div><strong style="font-size:13px">${esc(n)}</strong><div class="vc-sub">${q} uds</div></div></div>`).join(''):'<div class="empty" style="padding:16px">Sin detalle</div>'}
+  `;
+  window._cierreData={fecha,total,cash,transf,totalVentas,uds,lista,adm,horaPico,topProds,vendedores};
+}
+// ===== CIERRE DE CAJA COMO IMAGEN HD =====
+async function buildCierreCanvas(){
+  const d=window._cierreData; if(!d) return null;
+  const b=draftBrand, W=720, S=2.5;
+  const prim=(getComputedStyle(document.documentElement).getPropertyValue('--primary')||'#6C5CE7').trim();
+  const primDark=mixHex(prim,'#000000',0.25);
+  const vends=d.vendedores||[];
+  const prods=(d.topProds||[]).slice(0,5);
+  // Altura exacta según secciones
+  let H=250;
+  H+=48+34+30;                                  // título, fecha, línea
+  H+=44+58+34+26;                               // total + línea
+  H+=46+50;                                     // efectivo + transferencia
+  if(d.horaPico) H+=50;
+  H+=30;
+  if(d.adm&&vends.length) H+=44+vends.length*56+26;
+  if(prods.length) H+=44+prods.length*54+26;
+  H+=40+26+50;                                  // pie
+  const c=document.createElement('canvas'); c.width=W*S; c.height=H*S;
+  const x=c.getContext('2d'); x.scale(S,S);
+  x.fillStyle='#ffffff'; x.fillRect(0,0,W,H);
+  // Cabecera con color de la tienda
+  x.fillStyle=prim; x.fillRect(0,0,W,250);
+  x.fillStyle=primDark; x.fillRect(0,246,W,4);
+  const logo=await loadImage(b.logo_tipo==='image'&&b.logo_url?b.logo_url:null);
+  x.save(); x.beginPath(); x.arc(W/2,88,54,0,Math.PI*2); x.closePath(); x.clip();
+  x.fillStyle='#ffffff'; x.fillRect(W/2-54,34,108,108);
+  if(logo){ x.drawImage(logo,W/2-52,36,104,104); }
+  else { x.fillStyle=prim; x.font='800 44px Arial'; x.textAlign='center'; x.fillText((b.nombre||'JK').trim().slice(0,2).toUpperCase(),W/2,102); }
+  x.restore();
+  x.strokeStyle='#ffffff'; x.lineWidth=4; x.beginPath(); x.arc(W/2,88,54,0,Math.PI*2); x.stroke();
+  x.fillStyle='#ffffff'; x.textAlign='center';
+  x.font='800 30px Arial'; x.fillText((b.nombre||'').slice(0,26),W/2,176,W-60);
+  x.globalAlpha=.88; x.font='400 16px Arial'; x.fillText(b.subtitulo||'',W/2,202,W-80);
+  const infoT=[b.direccion||'',b.telefono?'Tel: '+b.telefono:'',b.nit?'NIT: '+b.nit:''].filter(Boolean).join('  ·  ');
+  if(infoT){ x.font='400 14px Arial'; x.fillText(infoT,W/2,228,W-60); }
+  x.globalAlpha=1;
+  let y=250;
+  y+=48; x.fillStyle=prim; x.font='800 26px Arial'; x.textAlign='center'; x.fillText('CIERRE DE CAJA',W/2,y);
+  y+=34; x.fillStyle='#666'; x.font='600 19px Arial'; x.fillText('📅 '+fmtDate(d.fecha),W/2,y);
+  y+=30; linea(x,y,W);
+  y+=44; x.fillStyle='#888'; x.font='700 17px Arial'; x.fillText('TOTAL VENDIDO',W/2,y);
+  y+=58; x.fillStyle=prim; x.font='800 54px Arial'; x.fillText(cop(d.total),W/2,y);
+  y+=34; x.fillStyle='#666'; x.font='500 18px Arial'; x.fillText(`${d.totalVentas} venta${d.totalVentas===1?'':'s'} · ${d.uds} unidades`,W/2,y);
+  y+=26; linea(x,y,W);
+  y+=46; fila(x,'💵 Efectivo',cop(d.cash),y,W,'#00875A');
+  y+=50; fila(x,'🏦 Transferencia',cop(d.transf),y,W,'#0984E3');
+  if(d.horaPico){ y+=50; fila(x,'⏰ Hora pico',d.horaPico[0]+':00 — '+cop(d.horaPico[1]),y,W,'#E67E22'); }
+  y+=30; linea(x,y,W);
+  if(d.adm&&vends.length){
+    y+=44; x.fillStyle='#333'; x.font='800 20px Arial'; x.textAlign='left'; x.fillText('👥 Ventas por vendedor',28,y);
+    const medal=['🥇','🥈','🥉'];
+    vends.forEach(([n,info],i)=>{ y+=56; fila(x,(medal[i]||'•')+' '+String(n).slice(0,24),cop(info.tot),y,W,prim); });
+    y+=26; linea(x,y,W);
+  }
+  if(prods.length){
+    y+=44; x.fillStyle='#333'; x.font='800 20px Arial'; x.textAlign='left'; x.fillText('📦 Productos más vendidos',28,y);
+    prods.forEach(([n,q])=>{ y+=54; fila(x,String(n).slice(0,32),q+' uds',y,W); });
+    y+=26; linea(x,y,W);
+  }
+  y+=40; x.fillStyle='#888'; x.font='400 16px Arial'; x.textAlign='center';
+  x.fillText('Generado por '+(b.nombre||''),W/2,y,W-56);
+  y+=26; x.fillText('Cierre de caja · '+fmtDate(d.fecha)+' · '+fmtTime(new Date().toISOString()),W/2,y);
+  return c;
+}
+async function buildCierreBlob(){
+  const cv=await buildCierreCanvas();
+  if(!cv) return null;
+  return await new Promise(res=>cv.toBlob(bl=>res(bl),'image/png',0.95));
+}
+async function compartirCierre(){
+  const d=window._cierreData; if(!d) return;
+  toast('Generando imagen del cierre...','inf');
+  const blob=await buildCierreBlob();
+  if(!blob){ toast('No se pudo generar la imagen','err'); return; }
+  const name=`cierre-${d.fecha}.png`;
+  const file=new File([blob],name,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file],title:'Cierre de caja '+fmtDate(d.fecha)}); return; }
+    catch(e){ if(e&&e.name==='AbortError') return; }
+  }
+  descargarBlob(blob,name);
+  toast('📸 Imagen HD descargada. Compártela desde tu galería','inf');
+}
+function descargarCierre(){
+  const d=window._cierreData; if(!d) return;
+  toast('Generando imagen HD...','inf');
+  buildCierreBlob().then(bl=>{ if(bl){ descargarBlob(bl,`cierre-${d.fecha}.png`); toast('Imagen descargada ✅','suc'); } });
+}
+function compartirCierreTexto(){
+  const d=window._cierreData; if(!d) return;
+  const txt=`🧾 *CIERRE DE CAJA*\n📅 ${fmtDate(d.fecha)}\n──────────────\n💵 Efectivo: ${cop(d.cash)}\n🏦 Transferencia: ${cop(d.transf)}\n──────────────\n💰 *TOTAL: ${cop(d.total)}*\n📊 ${d.totalVentas} ventas · ${d.uds} unidades\n──────────────\n${(draftBrand.nombre||'').toUpperCase()}`;
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener');
 }
 </script>
 </body>
