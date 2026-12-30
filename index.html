@@ -1378,7 +1378,7 @@ function mostrarModalEtiqueta(nombre, code, precio){
   $('etqBody').innerHTML=`
     <div id="etqCanvasWrap" style="background:#fff;border:1px solid var(--gray-300);border-radius:12px;padding:14px;display:flex;justify-content:center"></div>
     <div style="text-align:center;margin-top:10px;font-size:13px;color:var(--gray-700)">
-      <b>${esc(nombre)}</b>${precio?` · ${cop(precio)}`:''}
+      <b>${esc(nombre)}</b>${precio?` · <b style="color:var(--primary)">${cop(precio)}</b>`:''}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px">
       <button class="btn btn-pri" onclick="descargarEtiqueta()"><i class="fas fa-download"></i> Descargar PNG</button>
@@ -1391,8 +1391,9 @@ function mostrarModalEtiqueta(nombre, code, precio){
     $('etqCanvasWrap').innerHTML='';
     $('etqCanvasWrap').appendChild(sv);
     try{
-      JsBarcode(sv, code, {format:'EAN13', width:2.4, height:80, fontSize:16, textMargin:3, displayValue:true, background:'#ffffff', lineColor:'#000000'});
+      JsBarcode(sv, code, {format:'EAN13', width:2.4, height:70, fontSize:15, textMargin:3, displayValue:true, background:'#ffffff', lineColor:'#000000'});
       sv.setAttribute('data-nombre',nombre); sv.setAttribute('data-code',code);
+      sv.setAttribute('data-precio',precio||0);
     }catch(e){ $('etqCanvasWrap').innerHTML='<div style="padding:16px;color:var(--danger);font-size:13px">Este código no es válido para EAN-13. Usa uno numérico o cambia el formato.</div>'; }
   },60);
 }
@@ -1404,12 +1405,20 @@ function svgEtiquetaAPNG(){
     const img=new Image();
     img.onload=()=>{
       const c=document.createElement('canvas');
-      c.width=680; c.height=300;
+      c.width=680; c.height=340;
       const x=c.getContext('2d');
-      x.fillStyle='#fff'; x.fillRect(0,0,680,300);
+      x.fillStyle='#fff'; x.fillRect(0,0,680,340);
+      // Nombre del producto
       x.fillStyle='#111'; x.font='700 26px Arial'; x.textAlign='center';
       x.fillText(sv.getAttribute('data-nombre').slice(0,34),340,42);
-      x.drawImage(img,90,62,500,210);
+      // Código de barras
+      x.drawImage(img,90,60,500,200);
+      // Precio destacado
+      const precio=parseFloat(sv.getAttribute('data-precio'))||0;
+      if(precio>0){
+        x.fillStyle='#111'; x.font='800 40px Arial';
+        x.fillText(cop(precio),340,315);
+      }
       c.toBlob(b=>res(b),'image/png');
     };
     img.onerror=()=>res(null);
