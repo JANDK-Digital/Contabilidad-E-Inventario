@@ -1251,7 +1251,11 @@ if(isAccountAdmin){
   $('sbModeLbl').textContent = 'Mi perfil';
   $('sbModeAdmin').classList.remove('hidden');
   $('sbModeAdmin').className = 'mode-btn act-adm';
-  $('sbModeAdmin').onclick = null;
+  $('sbModeAdmin').onclick = function(){
+  $('sbAdmSub').textContent = adminUnlocked ? miNombre : miNombre+' · toca para ingresar 🔒';
+    if(!adminUnlocked) requestAdminUnlock();
+  else toast('✅ Panel Administrador desbloqueado','inf');
+};
   $('sbAdmSub').textContent = miNombre;
   $('sbAdmLockIc').className = 'fas fa-check-circle mode-end';
   $('sbModeEmp').classList.add('hidden');
