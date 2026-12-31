@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minegocio-shell-v42';
+const CACHE_NAME = 'minegocio-shell-v43';
 const SHELL_ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

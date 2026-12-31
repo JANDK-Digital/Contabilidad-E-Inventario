@@ -345,6 +345,13 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 .emp-prods-title{font-size:11px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
 .emp-prod-line{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;color:var(--gray-700)}
 
+.st-badge{font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;display:inline-flex;align-items:center;gap:4px}
+.st-on{background:#E8FFF5;color:#00896E}.st-off{background:#FFE8E8;color:#C0392B}
+.super-card{background:#fff;border-radius:15px;padding:15px;box-shadow:var(--shadow-sm);border-left:4px solid var(--primary)}
+.super-card.susp{border-left-color:var(--danger);opacity:.85}
+.super-card-top{display:flex;align-items:center;gap:11px;margin-bottom:9px;flex-wrap:wrap}
+.super-acts{display:flex;gap:6px;flex-wrap:wrap}
+.super-users{margin-top:10px;padding-top:10px;border-top:1px dashed var(--gray-300)}
 </style>
 <style id="dynTheme"></style>
 </head>
@@ -517,6 +524,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
       <button class="sb-item" data-tab="products" onclick="switchTab('products')"><i class="fas fa-boxes"></i> Productos <span class="sb-badge" id="sbProdCnt">0</span></button>
       <button class="sb-item" data-tab="sales" onclick="switchTab('sales')"><i class="fas fa-receipt"></i> Ventas y Compras</button>
       <button class="sb-item" data-tab="reports" onclick="switchTab('reports')"><i class="fas fa-chart-pie"></i> Reportes</button>
+      <button class="sb-item super-only hidden" id="sbSuper" onclick="switchTab('super')"><i class="fas fa-crown"></i> Panel Dueño</button>
       <div class="sb-div admin-only"></div>
       <button class="sb-item admin-only" onclick="openCatsModal()"><i class="fas fa-layer-group"></i> Categorías</button>
       <button class="sb-item admin-only" data-tab="settings" onclick="switchTab('settings')"><i class="fas fa-cog"></i> Ajustes</button>
@@ -905,6 +913,12 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 </div>
 <!-- MODAL ETIQUETA CÓDIGO DE BARRAS -->
 <div class="modal-ov" id="etiquetaModal"><div class="modal-box" style="max-width:400px"><div class="modal-h"><h2>🏷️ Etiqueta del Producto</h2><button class="modal-x" onclick="closeM('etiquetaModal')"><i class="fas fa-times"></i></button></div><div class="modal-body"><div id="etqBody"></div></div></div></div>
+<section class="tab-page" id="page-super">
+  <div class="sec-head"><h2>👑 Panel del Dueño</h2><button class="btn btn-soft" onclick="cargarSuper()"><i class="fas fa-sync-alt"></i> Actualizar</button></div>
+  <div class="stats-grid" id="superStats"></div>
+  <div class="cat-bar"><i class="fas fa-search" style="color:var(--primary)"></i><input class="fi" id="superSearch" placeholder="Buscar negocio por nombre..." oninput="renderSuper()"></div>
+  <div class="stack" id="superList"></div>
+</section>
 <div class="toast" id="toast"><i id="tIc" class="fas fa-check-circle"></i><span id="tMsg"></span></div>
 
 <script>
@@ -1215,7 +1229,8 @@ async function bootUser(unlockNow){
   if(pe){ toast(pe.message,'err'); openAuthScreen(); return; }
   if(!p){ prefillOnboard(); showOnly('onboardScreen'); return; }
   perfil=p; isAccountAdmin=(p.rol==='admin'); adminUnlocked=!!(isAccountAdmin&&unlockNow);
-
+  await checarSuper();
+  
   const { data:n } = await sb.from('negocios').select('*').eq('id',p.negocio_id).single();
   negocio=n; if(!n||!n.activo){ showOnly('suspendedScreen'); return; }
 
@@ -1702,9 +1717,19 @@ async function saveBrandCloud(){
 function toggleSidebar(){ $('sidebar').classList.toggle('open'); $('sbOverlay').classList.toggle('show'); }
 function switchTab(t){
   if(t==='settings'&&!canAdmin()){requestAdminUnlock(()=>switchTab('settings'));return;}
+  if(t==='super'&&!esSuper){return;}
+  if(t==='super'){cargarSuper();}
   curTab=t; document.querySelectorAll('.tab-page').forEach(p=>p.classList.remove('active')); $('page-'+t).classList.add('active');
   document.querySelectorAll('.sb-item,.bnav-it').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
-  const titles={panels:['Paneles',draftBrand.nombre],dashboard:['Panel de Control',draftBrand.nombre],products:['Productos','Inventario por categorías'],sales:['Ventas y Compras','Fecha y hora exacta'],reports:['Reportes','Análisis en tiempo real'],settings:['Ajustes','Logo, nombre, colores y clave']};
+  const titles={
+  panels:['Paneles',draftBrand.nombre],
+  dashboard:['Panel de Control',draftBrand.nombre],
+  products:['Productos','Inventario por categorías'],
+  sales:['Ventas y Compras','Fecha y hora exacta'],
+  reports:['Reportes','Análisis en tiempo real'],
+  settings:['Ajustes','Logo, nombre, colores y clave'],
+  super:['👑 Panel del Dueño','Gestión de todos los clientes']
+};
   $('hdrTitle').textContent=titles[t][0]; $('hdrSub').textContent=titles[t][1];
   $('fabBtn').classList.toggle('hidden',!(t==='dashboard'||t==='products'));
   if(t==='settings')renderBrandForm();
@@ -2601,6 +2626,96 @@ async function manejarResetEmail(){
   }
 }
 document.addEventListener('DOMContentLoaded',()=>{ setTimeout(()=>{ try{manejarResetEmail();}catch(e){} },1500); });
+// ===== PANEL SUPER-ADMIN (DUEÑO) =====
+let esSuper=false, superData=[], superFiltro='';
+
+async function checarSuper(){
+  try{ const { data }=await sb.rpc('soy_superadmin'); esSuper=!!data; }
+  catch(e){ esSuper=false; }
+  const b=document.getElementById('sbSuper');
+  if(b) b.classList.toggle('hidden', !esSuper);
+}
+async function cargarSuper(){
+  const { data, error }=await sb.rpc('super_resumen');
+  if(error){ toast(error.message,'err'); return; }
+  superData=data||[];
+  renderSuper();
+}
+function renderSuper(){
+  const q=(document.getElementById('superSearch')?.value||'').toLowerCase();
+  const total=superData.length, act=superData.filter(n=>n.activo).length;
+  const tv=superData.reduce((s,n)=>s+Number(n.ventas_total||0),0);
+  const nv=superData.reduce((s,n)=>s+Number(n.ventas_count||0),0);
+  const st=document.getElementById('superStats');
+  if(st) st.innerHTML=`
+    <div class="stat-card c-pri"><div class="stat-ic"><i class="fas fa-store"></i></div><div class="stat-val">${total}</div><div class="stat-lbl">Negocios</div></div>
+    <div class="stat-card c-suc"><div class="stat-ic"><i class="fas fa-check-circle"></i></div><div class="stat-val">${act}</div><div class="stat-lbl">Activos</div></div>
+    <div class="stat-card c-inf"><div class="stat-ic"><i class="fas fa-dollar-sign"></i></div><div class="stat-val">${cop(tv)}</div><div class="stat-lbl">Ventas históricas</div></div>
+    <div class="stat-card c-org"><div class="stat-ic"><i class="fas fa-receipt"></i></div><div class="stat-val">${nv}</div><div class="stat-lbl">Transacciones</div></div>`;
+  const list=document.getElementById('superList');
+  if(!list) return;
+  const filtered=superData.filter(n=>!q||n.nombre.toLowerCase().includes(q));
+  if(!filtered.length){ list.innerHTML='<div class="empty">Sin negocios que coincidan</div>'; return; }
+  list.innerHTML=filtered.map(n=>{
+    const susp=!n.activo;
+    return `<div class="super-card ${susp?'susp':''}">
+      <div class="super-card-top">
+        <div style="flex:1;min-width:0"><strong style="font-size:15px">${esc(n.nombre)}</strong>
+        <div style="font-size:11px;color:var(--gray-500)">${esc(n.subtitulo||'')} · creado ${fmtDate(n.creado_en)}</div></div>
+        <span class="st-badge ${susp?'st-off':'st-on'}">${susp?'🔴 SUSPENDIDO':'🟢 ACTIVO'}</span>
+      </div>
+      <div class="emp-stats" style="margin-bottom:9px">
+        <div class="emp-stat"><b>${n.usuarios}</b><span>Usuarios</span></div>
+        <div class="emp-stat"><b>${n.ventas_count}</b><span>Ventas</span></div>
+        <div class="emp-stat"><b>${cop(n.ventas_total)}</b><span>Total</span></div>
+        <div class="emp-stat"><b>${n.ultima_venta?fmtDate(n.ultima_venta):'—'}</b><span>Última</span></div>
+      </div>
+      <div class="super-acts">
+        <button class="btn ${susp?'btn-suc':'btn-dng'}" style="height:36px;font-size:12px;padding:0 14px" onclick="superToggle('${n.id}',${!susp})">${susp?'✅ Reactivar':'⏸ Suspender'}</button>
+        <button class="btn btn-soft" style="height:36px;font-size:12px;padding:0 14px" onclick="superPin('${n.id}','${esc(n.nombre)}')"><i class="fas fa-key"></i> Reset PIN</button>
+        <button class="btn btn-out" style="height:36px;font-size:12px;padding:0 14px" onclick="superEquipo('${n.id}','${esc(n.nombre)}')"><i class="fas fa-users"></i> Equipo</button>
+        <button class="btn btn-danger" style="height:36px;font-size:12px;padding:0 14px;background:var(--grad-danger);color:#fff" onclick="superEliminar('${n.id}','${esc(n.nombre)}')"><i class="fas fa-trash"></i></button>
+      </div>
+      <div class="super-users hidden" id="su-${n.id}"></div>
+    </div>`;
+  }).join('');
+}
+async function superToggle(id, activo){
+  if(!confirm(activo?'¿Reactivar este negocio?':'¿SUSPENDER este negocio? Sus usuarios perderán acceso al instante.'))return;
+  const { error }=await sb.from('negocios').update({activo}).eq('id',id);
+  if(error){toast(error.message,'err');return;}
+  toast(activo?'✅ Negocio reactivado':'🚫 Negocio suspendido','suc');
+  cargarSuper();
+}
+async function superPin(id,nombre){
+  if(!confirm(`¿Generar una clave temporal para el Admin de "${nombre}"? Su clave anterior dejará de funcionar.`))return;
+  const { data, error }=await sb.rpc('super_reset_pin',{p_negocio_id:id});
+  if(error){toast(error.message,'err');return;}
+  prompt(`🔑 Nueva clave temporal para "${nombre}". Envíasela al cliente:`, data);
+  toast('PIN del cliente restablecido','suc');
+}
+async function superEquipo(id,nombre){
+  const box=document.getElementById('su-'+id);
+  if(!box.classList.contains('hidden')){ box.classList.add('hidden'); return; }
+  const { data, error }=await sb.from('perfiles').select('*').eq('negocio_id',id).order('creado_en');
+  if(error){toast(error.message,'err');return;}
+  box.classList.remove('hidden');
+  box.innerHTML=`<div class="emp-prods-title">Equipo de "${esc(nombre)}"</div>`+
+    (data||[]).map(u=>`<div class="det-row" style="margin-bottom:6px"><span><b>${esc(u.nombre)}</b> <span class="cat-pill">${u.rol==='admin'?'Admin':'Empleado'}</span></span><button class="act-btn act-del" onclick="superQuitar('${u.user_id}','${esc(u.nombre)}','${id}')" title="Quitar del negocio"><i class="fas fa-user-times"></i></button></div>`).join('');
+}
+async function superQuitar(uid,nombre,nid){
+  if(!confirm(`¿Quitar a "${nombre}" de este negocio? Perderá el acceso de inmediato.`))return;
+  const { error }=await sb.from('perfiles').delete().eq('user_id',uid);
+  if(error){toast(error.message,'err');return;}
+  toast('Usuario quitado','suc'); superEquipo(nid,nombre);
+}
+async function superEliminar(id,nombre){
+  const t=prompt(`⚠️ Esto ELIMINARÁ "${nombre}" con TODOS sus productos, ventas y usuarios. Escribe ELIMINAR para confirmar:`);
+  if(t!=='ELIMINAR'){ if(t!==null)toast('Cancelado','inf'); return; }
+  const { error }=await sb.from('negocios').delete().eq('id',id);
+  if(error){toast(error.message,'err');return;}
+  toast('Negocio eliminado permanentemente','suc'); cargarSuper();
+}
 </script>
 </body>
 </html>
