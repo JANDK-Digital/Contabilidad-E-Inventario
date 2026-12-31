@@ -318,6 +318,33 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 .scan-err{display:none;background:rgba(225,112,85,.92);color:#fff;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:600;text-align:center;margin-bottom:8px}
 .scan-err.show{display:block}
 
+/* RANKING EMPLEADOS */
+.emp-rank-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.emp-rank-tab{padding:7px 14px;border-radius:10px;border:2px solid var(--gray-300);background:#fff;font:700 12px 'Inter',sans-serif;color:var(--gray-700);cursor:pointer}
+.emp-rank-tab.active{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.emp-card{background:#fff;border-radius:15px;padding:16px;box-shadow:var(--shadow-sm);margin-bottom:10px;border-left:4px solid var(--primary)}
+.emp-card.first{border-left-color:#F39C12;background:linear-gradient(135deg,#FFF8E1,#FFFBF0)}
+.emp-card.second{border-left-color:#95A5A6}
+.emp-card.third{border-left-color:#E67E22;background:linear-gradient(135deg,#FFF3E0,#FFF9F0)}
+.emp-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.emp-medal{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff;flex-shrink:0;background:var(--gray-500)}
+.emp-card.first .emp-medal{background:var(--grad-gold);color:var(--dark)}
+.emp-card.second .emp-medal{background:#95A5A6}
+.emp-card.third .emp-medal{background:#E67E22}
+.emp-head-info{flex:1;min-width:0}
+.emp-head-info h4{font-size:16px;font-weight:800;color:var(--dark)}
+.emp-head-info p{font-size:11px;color:var(--gray-500);margin-top:2px}
+.emp-total{font-size:20px;font-weight:800;color:var(--primary);text-align:right}
+.emp-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.emp-stat{background:var(--gray-100);border-radius:10px;padding:9px;text-align:center}
+.emp-stat b{font-size:15px;display:block;color:var(--dark)}
+.emp-stat span{font-size:10px;color:var(--gray-500);text-transform:uppercase;letter-spacing:.3px}
+.emp-bar-wrap{background:var(--gray-200);border-radius:6px;height:8px;margin-top:10px;overflow:hidden}
+.emp-bar{height:100%;border-radius:6px;background:var(--grad-primary)}
+.emp-prods{margin-top:10px;padding-top:10px;border-top:1px dashed var(--gray-300)}
+.emp-prods-title{font-size:11px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.emp-prod-line{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;color:var(--gray-700)}
+
 </style>
 <style id="dynTheme"></style>
 </head>
@@ -468,10 +495,10 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
   <aside class="sidebar" id="sidebar">
     <div class="sb-logo">
       <div class="sb-logo-box" id="sbLogoBox"><i class="fas fa-store"></i></div>
-      <div class="sb-logo-txt"><h2 id="sbStoreName">MiNegocio</h2><p id="sbStoreSub">Contabilidad & Stock</p></div>
+      <div class="sb-logo-txt"><h2 id="sbStoreName">MiNegocio</h2><p id="sbStoreSub">Contabilidad</p></div>
     </div>
     <div class="mode-sw">
-      <div class="mode-sw-lbl" id="sbModeLbl">Paneles (sin cerrar sesión)</div>
+      <div class="mode-sw-lbl" id="sbModeLbl">Paneles</div>
       <button type="button" class="mode-btn" id="sbModeAdmin" onclick="requestAdminUnlock()">
         <span class="mode-ic"><i class="fas fa-shield-alt"></i></span>
         <span class="mode-txt"><strong>Administrador</strong><span id="sbAdmSub">Pide contraseña</span></span>
@@ -479,7 +506,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
       </button>
       <button type="button" class="mode-btn act-emp" id="sbModeEmp" onclick="lockToEmployee()">
         <span class="mode-ic"><i class="fas fa-user"></i></span>
-        <span class="mode-txt"><strong>Empleado</strong><span>Siempre abierto</span></span>
+        <span class="mode-txt"><strong>Empleado</strong><span id="sbEmpSub">—</span></span>
         <i class="fas fa-check-circle mode-end" id="sbEmpCheckIc"></i>
       </button>
     </div>
@@ -664,6 +691,16 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
           </div>
           <div><div class="sec-head"><h2>🏆 Productos Más Vendidos</h2></div><div class="stack" id="topProds"></div></div>
         </div>
+        <div class="sec-head admin-only" style="margin-top:8px"><h2>💰 Rendimiento por Empleado</h2></div>
+<div class="admin-only" id="empRankWrap">
+  <div class="emp-rank-tabs">
+    <button class="emp-rank-tab active" data-p="hoy" onclick="setRankPeriod('hoy')">📅 Hoy</button>
+    <button class="emp-rank-tab" data-p="semana" onclick="setRankPeriod('semana')">📆 Semana</button>
+    <button class="emp-rank-tab" data-p="mes" onclick="setRankPeriod('mes')">🗓️ Mes</button>
+    <button class="emp-rank-tab" data-p="todo" onclick="setRankPeriod('todo')">∞ Todo</button>
+  </div>
+  <div id="empRankList"></div>
+</div>
         <div class="sec-head"><h2>Resumen Detallado</h2></div><div class="det-grid" id="rDetails"></div>
       </section>
 
@@ -1202,7 +1239,7 @@ async function verifyAdminPin(){
   btn.disabled=false;
   if(error){err.textContent=error.message;err.style.display='block';return;}
   if(!data){err.textContent='Contraseña incorrecta';err.style.display='block';$('admPinIn').value='';return;}
-  adminUnlocked=true; closeM('adminPinModal'); applyModeUI(); await loadAdminExtras();
+  adminUnlocked=true; closeM('adminPinModal'); applyModeUI(); await loadAdminExtras(); renderEmpRank();
   toast('🔓 Panel Administrador desbloqueado','suc');
   if(pendingAction){ const fn=pendingAction; pendingAction=null; fn(); }
 }
@@ -1215,10 +1252,11 @@ function toggleModeBar(){ if(canAdmin()) lockToEmployee(); else requestAdminUnlo
 function applyModeUI(){
   const adm = canAdmin();
   document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!adm));
-  $('sbModeLbl').textContent = isAccountAdmin ? 'Paneles (sin cerrar sesión)' : 'Panel activo';
+  $('sbModeLbl').textContent = isAccountAdmin ? 'Paneles ' : 'Panel activo';
   $('sbModeAdmin').className = 'mode-btn'+(adm?' act-adm':'')+(!isAccountAdmin?' hidden':'');
   $('sbModeEmp').className = 'mode-btn'+(!adm?' act-emp':'');
-  $('sbAdmSub').textContent = adm ? 'Desbloqueado' : 'Pide contraseña';
+  $('sbAdmSub').textContent = (perfil?.nombre||'Administrador');
+  $('sbEmpSub').textContent = (perfil?.nombre||'Empleado');
   $('sbAdmLockIc').className = 'fas '+(adm?'fa-check-circle':'fa-lock')+' mode-end';
   $('sbEmpCheckIc').style.display = !adm ? 'block' : 'none';
   const mb=$('modeBar'); mb.className='mode-bar '+(adm?'adm':'emp');
@@ -1278,7 +1316,7 @@ async function loadAdminExtras(){
   const [{data:iv},{data:tm},{data:isDef}]=await Promise.all([sb.from('negocio_invitaciones').select('*').eq('negocio_id',perfil.negocio_id).maybeSingle(),sb.from('perfiles').select('*').eq('negocio_id',perfil.negocio_id).order('creado_en'),sb.rpc('estado_pin_admin')]);
   invite=iv; team=tm||[]; pinIsDefault=!!isDef; $('admPinDefaultNote').classList.toggle('hidden',!pinIsDefault); renderPanels();
 }
-function renderAllViews(){ updateAlerts(); renderDashboard(); renderProducts(); renderSales(); renderReports(); renderPanels(); }
+function renderAllViews(){ updateAlerts(); renderDashboard(); renderProducts(); renderSales(); renderReports(); renderPanels(); renderEmpRank(); }
 function updateDemoBar(){ $('demoBar').classList.toggle('hidden',!(products.some(p=>p.es_demo)||movs.some(m=>m.es_demo))); }
 function updateAlerts(){ $('alertCnt').textContent=products.filter(p=>p.stock<=(p.stock_min??5)).length; }
 function visibleMovs(){ return canAdmin()?movs:movs.filter(m=>m.tipo==='sell'); }
@@ -2451,6 +2489,68 @@ function compartirCierreTexto(){
   const d=window._cierreData; if(!d) return;
   const txt=`🧾 *CIERRE DE CAJA*\n📅 ${fmtDate(d.fecha)}\n──────────────\n💵 Efectivo: ${cop(d.cash)}\n🏦 Transferencia: ${cop(d.transf)}\n──────────────\n💰 *TOTAL: ${cop(d.total)}*\n📊 ${d.totalVentas} ventas · ${d.uds} unidades\n──────────────\n${(draftBrand.nombre||'').toUpperCase()}`;
   window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener');
+}
+// ===== REPORTE DE VENTAS POR EMPLEADO =====
+let rankPeriod='hoy';
+function setRankPeriod(p){
+  rankPeriod=p;
+  document.querySelectorAll('.emp-rank-tab').forEach(b=>b.classList.toggle('active',b.dataset.p===p));
+  renderEmpRank();
+}
+function rankDesde(){
+  const hoy=new Date();
+  if(rankPeriod==='hoy') return new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate());
+  if(rankPeriod==='semana') return new Date(hoy.getTime()-7*86400000);
+  if(rankPeriod==='mes') return new Date(hoy.getFullYear(),hoy.getMonth(),1);
+  return new Date(0);
+}
+function renderEmpRank(){
+  const wrap=document.getElementById('empRankList');
+  if(!wrap) return;
+  if(!canAdmin()){ wrap.innerHTML=''; return; }
+  const desde=rankDesde();
+  const ventas=movs.filter(m=>m.tipo==='sell'&&new Date(m.creado_en)>=desde);
+  const by={};
+  ventas.forEach(v=>{
+    const k=v.vendedor_nombre||'Sin nombre';
+    by[k]=by[k]||{tot:0,n:0,uds:0,prods:{}};
+    by[k].tot+=Number(v.total);
+    by[k].n++;
+    if(v._items&&v._items.length){
+      v._items.forEach(i=>{ by[k].uds+=i.cantidad; by[k].prods[i.producto_nombre]=(by[k].prods[i.producto_nombre]||0)+i.cantidad; });
+    } else if(v.cantidad){
+      by[k].uds+=v.cantidad;
+      by[k].prods[v.producto_nombre]=(by[k].prods[v.producto_nombre]||0)+v.cantidad;
+    }
+  });
+  const orden=Object.entries(by).sort((a,b)=>b[1].tot-a[1].tot);
+  if(!orden.length){
+    wrap.innerHTML='<div class="empty" style="padding:24px">Sin ventas en este período</div>';
+    return;
+  }
+  const max=orden[0][1].tot;
+  const medal=['🥇','🥈','🥉'];
+  wrap.innerHTML=orden.map(([nombre,d],i)=>{
+    const cls=i===0?'first':i===1?'second':i===2?'third':'';
+    const prom=d.n?Math.round(d.tot/d.n):0;
+    const prods=Object.entries(d.prods).sort((a,b)=>b[1]-a[1]).slice(0,3)
+      .map(([pn,q])=>`<div class="emp-prod-line"><span>${esc(pn)}</span><b>${q} uds</b></div>`).join('');
+    return `<div class="emp-card ${cls}">
+      <div class="emp-head">
+        <div class="emp-medal">${medal[i]||'#'+(i+1)}</div>
+        <div class="emp-head-info"><h4>${esc(nombre)}</h4><p>${d.n} venta${d.n===1?'':'s'} realizadas</p></div>
+        <div class="emp-total">${cop(d.tot)}</div>
+      </div>
+      <div class="emp-stats">
+        <div class="emp-stat"><b>${cop(prom)}</b><span>Prom/venta</span></div>
+        <div class="emp-stat"><b>${d.uds}</b><span>Unidades</span></div>
+        <div class="emp-stat"><b>${Object.keys(d.prods).length}</b><span>Productos</span></div>
+        <div class="emp-stat"><b>${max?Math.round(d.tot/max*100):0}%</b><span>vs Líder</span></div>
+      </div>
+      <div class="emp-bar-wrap"><div class="emp-bar" style="width:${max?Math.round(d.tot/max*100):0}%"></div></div>
+      ${prods?`<div class="emp-prods"><div class="emp-prods-title">Sus productos más vendidos</div>${prods}</div>`:''}
+    </div>`;
+  }).join('');
 }
 </script>
 </body>
