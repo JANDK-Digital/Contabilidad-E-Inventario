@@ -384,13 +384,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 
     <button type="button" class="auth-btn big" id="instBtnMain" onclick="triggerInstallPWA()"><i class="fas fa-download"></i> Instalar App</button>
 
-    <div class="inst-hint" id="instHintBox">
-      📱 <b>Android:</b> toca el botón verde de arriba o menú <b>⋮ → Instalar aplicación</b>.<br>
-      🍎 <b>iPhone (Safari):</b> toca <b>Compartir</b> y elige <b>Agregar a inicio</b>.<br>
-      💻 <b>PC (Chrome / Edge):</b> toca el botón verde o el ícono <b>Instalar</b> en la barra de direcciones.
-    </div>
-
-    <button type="button" class="auth-link" onclick="skipInstallToAuth()">Ya la instalé / Continuar en el navegador →</button>
+    <button type="button" class="auth-link" onclick="skipInstallToAuth()">Continuar en el navegador →</button>
   </div>
 </div>
 
@@ -398,7 +392,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 <div class="auth-screen hidden" id="authScreen">
   <div class="auth-card">
     <div class="auth-logo"><i class="fas fa-store"></i></div>
-    <h1>MiNegocio Nube</h1>
+    <h1>MiNegocio</h1>
     <p class="auth-sub" id="authSubTxt">Inicia sesión o crea tu cuenta con todos los datos de tu tienda</p>
 
     <div class="pwa-inv-box hidden" id="authInvBanner">
@@ -419,7 +413,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
         <button type="button" class="role-opt active store" id="regTabStore" onclick="setRegRole('store')"><i class="fas fa-store"></i>Crear mi tienda</button>
         <button type="button" class="role-opt emp" id="regTabEmp" onclick="setRegRole('emp')"><i class="fas fa-user"></i>Soy empleado</button>
       </div>
-      <div class="auth-field"><label>Tu nombre completo *</label><input class="auth-input" id="regFullName" placeholder="Ej: María Pérez"></div>
+      <div class="auth-field"><label>Tu nombre completo *</label><input class="auth-input" id="regFullName" placeholder="Ej: Junior Sehuanes"></div>
     </div>
 
     <!-- DATOS DE ACCESO (Login y Registro) -->
@@ -465,7 +459,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
     <div class="auth-msg" id="obMsg"></div>
     <div id="obCreateFields">
       <div class="auth-field"><label>Nombre de tu tienda *</label><input class="auth-input" id="obStoreName" placeholder="Ej: Variedades Luna"></div>
-      <div class="auth-field"><label>Subtítulo / Eslogan (opcional)</label><input class="auth-input" id="obStoreSub" placeholder="Ej: Contabilidad & Stock"></div>
+      <div class="auth-field"><label>Subtítulo / Eslogan (opcional)</label><input class="auth-input" id="obStoreSub" placeholder="Ej: Contabilidad E Inventario"></div>
       <div class="auth-field"><label>Tu nombre (Administrador) *</label><input class="auth-input" id="obAdminName" placeholder="Ej: María Pérez"></div>
       <div class="auth-field"><label>🔐 Clave Panel Admin *</label><input type="password" class="auth-input" id="obAdminPin" placeholder="Mín. 4 caracteres"></div>
       <label class="auth-check"><input type="checkbox" id="obIncludeDemo" checked> Cargar datos de ejemplo (borrables en 1 clic)</label>
@@ -495,7 +489,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
   <aside class="sidebar" id="sidebar">
     <div class="sb-logo">
       <div class="sb-logo-box" id="sbLogoBox"><i class="fas fa-store"></i></div>
-      <div class="sb-logo-txt"><h2 id="sbStoreName">MiNegocio</h2><p id="sbStoreSub">Contabilidad</p></div>
+      <div class="sb-logo-txt"><h2 id="sbStoreName">MiNegocio</h2><p id="sbStoreSub">Contabilidad E Inventario</p></div>
     </div>
     <div class="mode-sw">
       <div class="mode-sw-lbl" id="sbModeLbl">Paneles</div>
@@ -605,7 +599,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
         <div class="panel-box">
           <div class="panel-hdr emp">
             <div class="panel-ic" style="background:var(--grad-success)"><i class="fas fa-user"></i></div>
-            <div class="panel-hdr-txt"><h3>Panel Empleado</h3><p>Siempre abierto para vender con precio bloqueado y consultar existencias en tiempo real</p></div>
+            <div class="panel-hdr-txt"><h3>Panel De Empleado</h3><p>Siempre abierto para vender y consultar existencias en tiempo real</p></div>
             <span class="p-status unlocked"><i class="fas fa-check-circle"></i> Abierto</span>
           </div>
           <div class="panel-body">
@@ -704,9 +698,9 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 
       <!-- AJUSTES (Solo Admin Desbloqueado) -->
       <section class="tab-page" id="page-settings">
-        <div class="sec-head"><h2>🎨 Personalizar Tienda (sincronizado en PC y celular)</h2></div>
+        <div class="sec-head"><h2>🎨 Personalizar Tienda</h2></div>
         <div class="brand-box">
-          <div class="brand-prev"><div class="brand-prev-logo" id="prevLogo"><i class="fas fa-store"></i></div><div><h3 id="prevName" style="font-size:20px;font-weight:800">MiNegocio</h3><p id="prevSub" style="font-size:12px;opacity:.85">Contabilidad & Stock</p></div></div>
+          <div class="brand-prev"><div class="brand-prev-logo" id="prevLogo"><i class="fas fa-store"></i></div><div><h3 id="prevName" style="font-size:20px;font-weight:800">MiNegocio</h3><p id="prevSub" style="font-size:12px;opacity:.85">Contabilidad E Inventario</p></div></div>
           <div class="brand-body">
             <div class="two-col">
               <div>
@@ -929,7 +923,7 @@ let invite=null, categories=[], products=[], movs=[], team=[], channels=[];
 let authTab='login', regRole='store', curTab='panels', prodFilter='all', catFilter='all', movFilter='all';
 let movType='sell', payMethod='cash', ncIcon=CAT_ICONS[0], deferredPrompt=null, pendingAction=null, suppressAuthBoot=false;
 let carrito=[], carritoAbierto=false;
-let draftBrand={nombre:'MiNegocio',subtitulo:'Contabilidad & Stock',logo_tipo:'icon',logo_icono:'fa-store',logo_url:'',tema:{themeId:'purple',customColor:'#6C5CE7',sidebarStyle:'dark',bgStyle:'neutral'}};
+let draftBrand={nombre:'MiNegocio',subtitulo:'Contabilidad E Inventario',logo_tipo:'icon',logo_icono:'fa-store',logo_url:'',tema:{themeId:'purple',customColor:'#6C5CE7',sidebarStyle:'dark',bgStyle:'neutral'}};
 
 const canAdmin = () => isAccountAdmin && adminUnlocked;
 const $ = id => document.getElementById(id);
@@ -1270,8 +1264,8 @@ if(isAccountAdmin){
 }
   const mb=$('modeBar'); mb.className='mode-bar '+(adm?'adm':'emp');
   $('modeBarIc').className='fas '+(adm?'fa-shield-alt':'fa-user');
-  $('modeBarTitle').textContent = adm ? `Modo Administrador · ${perfil?.nombre||''}` : (isAccountAdmin ? `Modo Empleado · ${perfil?.nombre||''}` : `Panel Empleado · ${perfil?.nombre||''}`);
-  $('modeBarDesc').textContent = adm ? '— Control total de productos, precios y tienda' : '— Ventas con precio bloqueado y consulta de stock';
+  $('modeBarTitle').textContent = adm ? `Modo Administrador · ${perfil?.nombre||''}` : (isAccountAdmin ? `Modo Empleado · ${perfil?.nombre||''}` : `Panel De Empleado · ${perfil?.nombre||''}`);
+  $('modeBarDesc').textContent = adm ? '— Control total de productos, precios y tienda' : '— Ventas y consulta de stock';
   $('admPinDefaultNote').classList.toggle('hidden', !(adm && pinIsDefault));
   renderAllViews();
 }
@@ -1331,7 +1325,7 @@ function visibleMovs(){ return canAdmin()?movs:movs.filter(m=>m.tipo==='sell'); 
 // PERSONALIZACIÓN (LOGO, NOMBRE Y COLORES)
 function syncDraftFromNegocio(){
   const t=negocio.tema_json||{};
-  draftBrand={nombre:negocio.nombre||'MiNegocio',subtitulo:negocio.subtitulo||'Contabilidad & Stock',logo_tipo:negocio.logo_tipo||'icon',logo_icono:negocio.logo_icono||'fa-store',logo_url:negocio.logo_url||'',direccion:negocio.direccion||'',telefono:negocio.telefono||'',nit:negocio.nit||'',tema:{themeId:t.themeId||'purple',customColor:t.customColor||'#6C5CE7',sidebarStyle:t.sidebarStyle||'dark',bgStyle:t.bgStyle||'neutral'}};
+  draftBrand={nombre:negocio.nombre||'MiNegocio',subtitulo:negocio.subtitulo||'Contabilidad E Inventario',logo_tipo:negocio.logo_tipo||'icon',logo_icono:negocio.logo_icono||'fa-store',logo_url:negocio.logo_url||'',direccion:negocio.direccion||'',telefono:negocio.telefono||'',nit:negocio.nit||'',tema:{themeId:t.themeId||'purple',customColor:t.customColor||'#6C5CE7',sidebarStyle:t.sidebarStyle||'dark',bgStyle:t.bgStyle||'neutral'}};
 }
 function applyTheme(t){
   const pre=THEME_PRESETS.find(x=>x.id===t.themeId), p=normHex(pre?pre.p:t.customColor), l=normHex(pre?pre.l:mixHex(p,'#FFFFFF',.36));
@@ -1353,7 +1347,7 @@ function paintLogo(el,b){ if(!el)return; el.innerHTML=(b.logo_tipo==='image'&&b.
 function applyBrandDOM(b){
   document.title=`${b.nombre} - ${b.subtitulo}`; ['sbLogoBox','hdrLogoBox','prevLogo'].forEach(id=>paintLogo($(id),b));
   $('sbStoreName').textContent=b.nombre; $('sbStoreSub').textContent=b.subtitulo; $('prevName').textContent=b.nombre; $('prevSub').textContent=b.subtitulo;
-  $('sbFootTxt').textContent=`${b.nombre} · COP 🇨🇴`; $('rmLogoBtn').classList.toggle('hidden',!(b.logo_tipo==='image'&&b.logo_url));
+  $('sbFootTxt').textContent=`${b.nombre}`; $('rmLogoBtn').classList.toggle('hidden',!(b.logo_tipo==='image'&&b.logo_url));
 }
 function renderBrandForm(){
   if($('bName')&&document.activeElement!==$('bName'))$('bName').value=draftBrand.nombre;
@@ -1653,7 +1647,7 @@ async function descargarEtiqueta(){
   descargarBlob(bl,`etiqueta-${code}-hd.png`);
   toast('🏷️ Etiqueta HD descargada (300 DPI)','suc');
 }
-function previewBrandText(){ draftBrand.nombre=$('bName').value||'MiNegocio'; draftBrand.subtitulo=$('bSub').value||'Contabilidad & Stock'; applyBrandDOM(draftBrand); }
+function previewBrandText(){ draftBrand.nombre=$('bName').value||'MiNegocio'; draftBrand.subtitulo=$('bSub').value||'Contabilidad E Inventario'; applyBrandDOM(draftBrand); }
 function pickCustomColor(hex){ draftBrand.tema.themeId='custom'; draftBrand.tema.customColor=normHex(hex); applyTheme(draftBrand.tema); renderBrandForm(); }
 function setBrandOpt(k,v){ draftBrand.tema[k]=v; applyTheme(draftBrand.tema); renderBrandForm(); }
 async function uploadLogo(e){
@@ -1675,7 +1669,7 @@ async function uploadLogo(e){
 }
 async function removeLogo(){ draftBrand.logo_tipo='icon'; draftBrand.logo_url=''; await saveBrandCloud(); }
 async function resetBrand(){
-  draftBrand={nombre:negocio.nombre,subtitulo:'Contabilidad & Stock',logo_tipo:'icon',logo_icono:'fa-store',logo_url:'',direccion:'',telefono:'',nit:'',tema:{themeId:'purple',customColor:'#6C5CE7',sidebarStyle:'dark',bgStyle:'neutral'}};
+  draftBrand={nombre:negocio.nombre,subtitulo:'Contabilidad E Inventario',logo_tipo:'icon',logo_icono:'fa-store',logo_url:'',direccion:'',telefono:'',nit:'',tema:{themeId:'purple',customColor:'#6C5CE7',sidebarStyle:'dark',bgStyle:'neutral'}};
   applyTheme(draftBrand.tema); applyBrandDOM(draftBrand); renderBrandForm(); await saveBrandCloud();
 }
 async function saveBrandCloud(){
@@ -1686,7 +1680,7 @@ async function saveBrandCloud(){
   setSync('busy','Guardando...');
   const { error }=await sb.from('negocios').update({
     nombre:(draftBrand.nombre||'MiNegocio').trim(),
-    subtitulo:(draftBrand.subtitulo||'Contabilidad & Stock').trim(),
+    subtitulo:(draftBrand.subtitulo||'Contabilidad E Inventario').trim(),
     logo_tipo:draftBrand.logo_tipo, logo_icono:draftBrand.logo_icono,
     logo_url:draftBrand.logo_url||null, tema_json:draftBrand.tema,
     direccion:draftBrand.direccion, telefono:draftBrand.telefono, nit:draftBrand.nit
