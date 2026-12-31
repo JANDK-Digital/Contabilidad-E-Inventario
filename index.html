@@ -532,7 +532,6 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
     <div class="mode-bar emp" id="modeBar">
       <i class="fas fa-user" id="modeBarIc"></i>
       <div class="mb-txt"><strong id="modeBarTitle">Panel Empleado</strong> <span class="mb-desc" id="modeBarDesc">— Ventas y consulta de stock</span></div>
-      <button type="button" class="mode-bar-btn hidden" id="modeBarBtn" onclick="toggleModeBar()"><i class="fas fa-unlock-alt"></i> Entrar Admin</button>
     </div>
     <div class="demo-bar hidden" id="demoBar">
       <i class="fas fa-flask" style="color:#F39C12"></i>
@@ -582,8 +581,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
               <button class="p-btn" onclick="openChangePin()"><div class="pic" style="background:var(--grad-pink)"><i class="fas fa-key"></i></div><h4>Clave Admin</h4><p>Cambiar contraseña</p></button>
             </div>
             <div class="sec-head">
-              <h2>👥 Equipo y Link de Invitación (con Instalar App)</h2>
-              <button type="button" class="btn btn-soft" style="height:34px;font-size:11px" onclick="lockToEmployee()"><i class="fas fa-lock"></i> Bloquear Admin</button>
+              <h2>Link de Invitación</h2>
             </div>
             <div class="inv-box">
               <div class="inv-top">
@@ -1243,28 +1241,33 @@ async function verifyAdminPin(){
   toast('🔓 Panel Administrador desbloqueado','suc');
   if(pendingAction){ const fn=pendingAction; pendingAction=null; fn(); }
 }
-function lockToEmployee(){
-  adminUnlocked=false; if(curTab==='settings') switchTab('panels'); if(movFilter==='buy') movFilter='all';
-  applyModeUI(); toast('👤 Modo Empleado activo','inf');
-}
-function toggleModeBar(){ if(canAdmin()) lockToEmployee(); else requestAdminUnlock(); }
 
 function applyModeUI(){
   const adm = canAdmin();
   document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!adm));
-  $('sbModeLbl').textContent = isAccountAdmin ? 'Paneles ' : 'Panel activo';
-  $('sbModeAdmin').className = 'mode-btn'+(adm?' act-adm':'')+(!isAccountAdmin?' hidden':'');
-  $('sbModeEmp').className = 'mode-btn'+(!adm?' act-emp':'');
-  $('sbAdmSub').textContent = (perfil?.nombre||'Administrador');
-  $('sbEmpSub').textContent = (perfil?.nombre||'Empleado');
-  $('sbAdmLockIc').className = 'fas '+(adm?'fa-check-circle':'fa-lock')+' mode-end';
-  $('sbEmpCheckIc').style.display = !adm ? 'block' : 'none';
+  const miNombre = perfil?.nombre || 'Usuario';
+if(isAccountAdmin){
+  // ADMIN: solo ve su perfil de administrador
+  $('sbModeLbl').textContent = 'Mi perfil';
+  $('sbModeAdmin').classList.remove('hidden');
+  $('sbModeAdmin').className = 'mode-btn act-adm';
+  $('sbModeAdmin').onclick = null;
+  $('sbAdmSub').textContent = miNombre;
+  $('sbAdmLockIc').className = 'fas fa-check-circle mode-end';
+  $('sbModeEmp').classList.add('hidden');
+} else {
+  // EMPLEADO: solo ve su perfil de empleado. Ni rastro del admin.
+  $('sbModeLbl').textContent = 'Mi perfil';
+  $('sbModeEmp').classList.remove('hidden');
+  $('sbModeEmp').className = 'mode-btn act-emp';
+  $('sbEmpSub').textContent = miNombre;
+  $('sbEmpCheckIc').style.display = 'block';
+  $('sbModeAdmin').classList.add('hidden');
+}
   const mb=$('modeBar'); mb.className='mode-bar '+(adm?'adm':'emp');
   $('modeBarIc').className='fas '+(adm?'fa-shield-alt':'fa-user');
   $('modeBarTitle').textContent = adm ? `Modo Administrador · ${perfil?.nombre||''}` : (isAccountAdmin ? `Modo Empleado · ${perfil?.nombre||''}` : `Panel Empleado · ${perfil?.nombre||''}`);
   $('modeBarDesc').textContent = adm ? '— Control total de productos, precios y tienda' : '— Ventas con precio bloqueado y consulta de stock';
-  $('modeBarBtn').classList.toggle('hidden', !isAccountAdmin);
-  $('modeBarBtn').innerHTML = adm ? '<i class="fas fa-lock"></i> Pasar a Empleado' : '<i class="fas fa-unlock-alt"></i> Entrar Admin';
   $('admPinDefaultNote').classList.toggle('hidden', !(adm && pinIsDefault));
   renderAllViews();
 }
