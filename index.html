@@ -944,9 +944,11 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
 </div>
 <!-- MODAL ETIQUETA CÓDIGO DE BARRAS -->
 <div class="modal-ov" id="etiquetaModal"><div class="modal-box" style="max-width:400px"><div class="modal-h"><h2>🏷️ Etiqueta del Producto</h2><button class="modal-x" onclick="closeM('etiquetaModal')"><i class="fas fa-times"></i></button></div><div class="modal-body"><div id="etqBody"></div></div></div></div>
+<!-- PANEL DEL DUEÑO -->
 <section class="tab-page" id="page-super">
-  <div class="sec-head"><h2>👑 Panel del Dueño</h2><button class="btn btn-soft" onclick="cargarSuper()"><i class="fas fa-sync-alt"></i> Actualizar</button></div>
-  <div class="stats-grid" id="superStats"></div>
+  <div class="sec-head"><h2>👑 Panel del Dueño</h2><button class="btn btn-soft" style="height:36px;font-size:12px" onclick="cargarSuper()"><i class="fas fa-sync-alt"></i> Actualizar</button></div>
+  <div id="superMsg" style="display:none;background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:12px;padding:12px;font-size:13px;color:var(--primary-dark);margin-bottom:14px"></div>
+  <div id="superStats" class="stats-grid"></div>
   <div class="cat-bar"><i class="fas fa-search" style="color:var(--primary)"></i><input class="fi" id="superSearch" placeholder="Buscar negocio por nombre..." oninput="renderSuper()"></div>
   <div class="stack" id="superList"></div>
 </section>
@@ -2666,32 +2668,59 @@ async function checarSuper(){
   const b=document.getElementById('sbSuper');
   if(b) b.classList.toggle('hidden', !esSuper);
 }
-async function cargarSuper(){
-  const { data, error }=await sb.rpc('super_resumen');
-  if(error){ toast(error.message,'err'); return; }
-  superData=data||[];
-  renderSuper();
+// ===== PANEL DEL DUEÑO =====
+
+function mostrarSuperMsg(txt, esErr){
+  const m=document.getElementById('superMsg');
+  if(!m) return;
+  m.style.display='block';
+  m.style.background = esErr ? '#FFE8E8' : 'var(--primary-soft-bg)';
+  m.style.color = esErr ? '#C0392B' : 'var(--primary-dark)';
+  m.textContent = txt;
 }
+
+async function cargarSuper(){
+  try{
+    const msg=document.getElementById('superMsg');
+    if(msg) msg.style.display='none';
+    const st=document.getElementById('superStats');
+    if(st) st.innerHTML='<div class="empty" style="grid-column:1/-1;padding:16px">📊 Cargando negocios...</div>';
+    const list=document.getElementById('superList');
+    if(list) list.innerHTML='<div class="empty" style="padding:16px">Cargando...</div>';
+
+    const { data, error }=await sb.rpc('super_resumen');
+    if(error){ mostrarSuperMsg('❌ Error de Supabase: '+error.message, true); return; }
+    superData=data||[];
+    renderSuper();
+  }catch(e){
+    mostrarSuperMsg('❌ Error inesperado: '+e.message, true);
+  }
+}
+
 function renderSuper(){
+  const st=document.getElementById('superStats');
+  const list=document.getElementById('superList');
+  if(!st||!list){ mostrarSuperMsg('❌ Faltan elementos en el HTML (superStats o superList)', true); return; }
   const q=(document.getElementById('superSearch')?.value||'').toLowerCase();
   const total=superData.length, act=superData.filter(n=>n.activo).length;
   const tv=superData.reduce((s,n)=>s+Number(n.ventas_total||0),0);
   const nv=superData.reduce((s,n)=>s+Number(n.ventas_count||0),0);
-  const st=document.getElementById('superStats');
-  if(st) st.innerHTML=`
+  st.innerHTML=`
     <div class="stat-card c-pri"><div class="stat-ic"><i class="fas fa-store"></i></div><div class="stat-val">${total}</div><div class="stat-lbl">Negocios</div></div>
     <div class="stat-card c-suc"><div class="stat-ic"><i class="fas fa-check-circle"></i></div><div class="stat-val">${act}</div><div class="stat-lbl">Activos</div></div>
-    <div class="stat-card c-inf"><div class="stat-ic"><i class="fas fa-dollar-sign"></i></div><div class="stat-val">${cop(tv)}</div><div class="stat-lbl">Ventas históricas</div></div>
+    <div class="stat-card c-inf"><div class="stat-ic"><i class="fas fa-dollar-sign"></i></div><div class="stat-val">${cop(tv)}</div><div class="stat-lbl">Ventas Totales</div></div>
     <div class="stat-card c-org"><div class="stat-ic"><i class="fas fa-receipt"></i></div><div class="stat-val">${nv}</div><div class="stat-lbl">Transacciones</div></div>`;
-  const list=document.getElementById('superList');
-  if(!list) return;
-  const filtered=superData.filter(n=>!q||n.nombre.toLowerCase().includes(q));
-  if(!filtered.length){ list.innerHTML='<div class="empty">Sin negocios que coincidan</div>'; return; }
+  const filtered=superData.filter(n=>!q||(n.nombre||'').toLowerCase().includes(q));
+  if(!filtered.length){
+    list.innerHTML='<div class="empty">No hay negocios registrados o no coinciden con la búsqueda</div>';
+    return;
+  }
   list.innerHTML=filtered.map(n=>{
     const susp=!n.activo;
+    const vid=String(n.id);
     return `<div class="super-card ${susp?'susp':''}">
       <div class="super-card-top">
-        <div style="flex:1;min-width:0"><strong style="font-size:15px">${esc(n.nombre)}</strong>
+        <div style="flex:1;min-width:0"><strong style="font-size:15px">${esc(n.nombre||'Sin nombre')}</strong>
         <div style="font-size:11px;color:var(--gray-500)">${esc(n.subtitulo||'')} · creado ${fmtDate(n.creado_en)}</div></div>
         <span class="st-badge ${susp?'st-off':'st-on'}">${susp?'🔴 SUSPENDIDO':'🟢 ACTIVO'}</span>
       </div>
@@ -2702,15 +2731,16 @@ function renderSuper(){
         <div class="emp-stat"><b>${n.ultima_venta?fmtDate(n.ultima_venta):'—'}</b><span>Última</span></div>
       </div>
       <div class="super-acts">
-        <button class="btn ${susp?'btn-suc':'btn-dng'}" style="height:36px;font-size:12px;padding:0 14px" onclick="superToggle('${n.id}',${!susp})">${susp?'✅ Reactivar':'⏸ Suspender'}</button>
-        <button class="btn btn-soft" style="height:36px;font-size:12px;padding:0 14px" onclick="superPin('${n.id}','${esc(n.nombre)}')"><i class="fas fa-key"></i> Reset PIN</button>
-        <button class="btn btn-out" style="height:36px;font-size:12px;padding:0 14px" onclick="superEquipo('${n.id}','${esc(n.nombre)}')"><i class="fas fa-users"></i> Equipo</button>
-        <button class="btn btn-danger" style="height:36px;font-size:12px;padding:0 14px;background:var(--grad-danger);color:#fff" onclick="superEliminar('${n.id}','${esc(n.nombre)}')"><i class="fas fa-trash"></i></button>
+        <button class="btn ${susp?'btn-suc':'btn-dng'}" style="height:36px;font-size:12px;padding:0 14px" onclick="superToggle('${vid}',${!susp})">${susp?'✅ Reactivar':'⏸ Suspender'}</button>
+        <button class="btn btn-soft" style="height:36px;font-size:12px;padding:0 14px" onclick="superPin('${vid}','${esc(n.nombre||'')}')"><i class="fas fa-key"></i> Reset PIN</button>
+        <button class="btn btn-out" style="height:36px;font-size:12px;padding:0 14px" onclick="superEquipo('${vid}','${esc(n.nombre||'')}')"><i class="fas fa-users"></i> Equipo</button>
+        <button class="btn" style="height:36px;font-size:12px;padding:0 14px;background:var(--grad-danger);color:#fff" onclick="superEliminar('${vid}','${esc(n.nombre||'')}')"><i class="fas fa-trash"></i></button>
       </div>
-      <div class="super-users hidden" id="su-${n.id}"></div>
+      <div class="super-users hidden" id="su-${vid}"></div>
     </div>`;
   }).join('');
 }
+
 async function superToggle(id, activo){
   if(!confirm(activo?'¿Reactivar este negocio?':'¿SUSPENDER este negocio? Sus usuarios perderán acceso al instante.'))return;
   const { error }=await sb.from('negocios').update({activo}).eq('id',id);
@@ -2719,33 +2749,34 @@ async function superToggle(id, activo){
   cargarSuper();
 }
 async function superPin(id,nombre){
-  if(!confirm(`¿Generar una clave temporal para el Admin de "${nombre}"? Su clave anterior dejará de funcionar.`))return;
+  if(!confirm(`¿Generar clave temporal para el Admin de "${nombre}"?`))return;
   const { data, error }=await sb.rpc('super_reset_pin',{p_negocio_id:id});
   if(error){toast(error.message,'err');return;}
   prompt(`🔑 Nueva clave temporal para "${nombre}". Envíasela al cliente:`, data);
-  toast('PIN del cliente restablecido','suc');
+  toast('PIN restablecido','suc');
 }
 async function superEquipo(id,nombre){
   const box=document.getElementById('su-'+id);
+  if(!box) return;
   if(!box.classList.contains('hidden')){ box.classList.add('hidden'); return; }
   const { data, error }=await sb.from('perfiles').select('*').eq('negocio_id',id).order('creado_en');
   if(error){toast(error.message,'err');return;}
   box.classList.remove('hidden');
   box.innerHTML=`<div class="emp-prods-title">Equipo de "${esc(nombre)}"</div>`+
-    (data||[]).map(u=>`<div class="det-row" style="margin-bottom:6px"><span><b>${esc(u.nombre)}</b> <span class="cat-pill">${u.rol==='admin'?'Admin':'Empleado'}</span></span><button class="act-btn act-del" onclick="superQuitar('${u.user_id}','${esc(u.nombre)}','${id}')" title="Quitar del negocio"><i class="fas fa-user-times"></i></button></div>`).join('');
+    (data||[]).map(u=>`<div class="det-row" style="margin-bottom:6px"><span><b>${esc(u.nombre)}</b> <span class="cat-pill">${u.rol==='admin'?'Admin':'Empleado'}</span></span><button class="act-btn act-del" onclick="superQuitar('${u.user_id}','${esc(u.nombre)}','${id}')"><i class="fas fa-user-times"></i></button></div>`).join('');
 }
 async function superQuitar(uid,nombre,nid){
-  if(!confirm(`¿Quitar a "${nombre}" de este negocio? Perderá el acceso de inmediato.`))return;
+  if(!confirm(`¿Quitar a "${nombre}" de este negocio?`))return;
   const { error }=await sb.from('perfiles').delete().eq('user_id',uid);
   if(error){toast(error.message,'err');return;}
   toast('Usuario quitado','suc'); superEquipo(nid,nombre);
 }
 async function superEliminar(id,nombre){
-  const t=prompt(`⚠️ Esto ELIMINARÁ "${nombre}" con TODOS sus productos, ventas y usuarios. Escribe ELIMINAR para confirmar:`);
+  const t=prompt(`⚠️ Esto ELIMINARÁ "${nombre}" con TODO su contenido. Escribe ELIMINAR para confirmar:`);
   if(t!=='ELIMINAR'){ if(t!==null)toast('Cancelado','inf'); return; }
   const { error }=await sb.from('negocios').delete().eq('id',id);
   if(error){toast(error.message,'err');return;}
-  toast('Negocio eliminado permanentemente','suc'); cargarSuper();
+  toast('Negocio eliminado','suc'); cargarSuper();
 }
 </script>
 </body>
