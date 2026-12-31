@@ -442,6 +442,13 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--app-bg);color:var
     </div>
 
     <button class="auth-btn" id="authSubmit" onclick="submitAuth()"><i class="fas fa-sign-in-alt"></i> Iniciar Sesión</button>
+    <button type="button" class="auth-link" onclick="mostrarReset()">¿Olvidaste tu contraseña?</button>
+<div id="resetBox" class="hidden" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:13px;padding:14px;margin-top:12px">
+  <label style="font-size:11px;font-weight:600;color:rgba(255,255,255,.8);display:block;margin-bottom:5px">📧 Escribe tu correo para recibir el enlace de recuperación</label>
+  <input type="email" class="auth-input" id="resetEmail" placeholder="tu@correo.com" style="margin-bottom:9px">
+  <button type="button" class="auth-btn ghost" style="margin-top:0" id="resetBtn" onclick="enviarReset()"><i class="fas fa-paper-plane"></i> Enviar enlace</button>
+  <p id="resetMsg" style="font-size:12px;font-weight:600;margin-top:10px;display:none;line-height:1.5"></p>
+</div>
     <button class="auth-btn ghost" id="authShowInstallBtn" type="button" onclick="openInstallScreen()"><i class="fas fa-download"></i> Instalar App en este dispositivo</button>
   </div>
 </div>
@@ -1060,6 +1067,7 @@ async function initSupabase(url,key){
   else showEntryScreen();
   sb.auth.onAuthStateChange((evt,session)=>{
     if(evt==='SIGNED_OUT'){ clearRealtime(); user=null; perfil=null; negocio=null; adminUnlocked=false; openAuthScreen(); }
+    else if(evt==='PASSWORD_RECOVERY'){ /* El usuario llegó desde el email: el hash se maneja en manejarResetEmail() */ }
     else if(evt==='SIGNED_IN' && !suppressAuthBoot && session?.user && (!user||user.id!==session.user.id)){
       user=session.user; setTimeout(()=>bootUser(false),0);
     }
@@ -2553,6 +2561,46 @@ function renderEmpRank(){
     </div>`;
   }).join('');
 }
+// ===== RECUPERAR CONTRASEÑA =====
+function mostrarReset(){
+  const b=$('resetBox');
+  b.classList.toggle('hidden');
+  if(!b.classList.contains('hidden')) $('resetEmail').focus();
+}
+async function enviarReset(){
+  const email=$('resetEmail').value.trim(), btn=$('resetBtn'), msg=$('resetMsg');
+  if(!email){ msg.style.color='#FFD4C9'; msg.style.display='block'; msg.textContent='Escribe tu correo.'; return; }
+  btn.disabled=true;
+  const { error }=await sb.auth.resetPasswordForEmail(email,{ redirectTo:location.origin+location.pathname });
+  btn.disabled=false;
+  msg.style.display='block';
+  if(error){ msg.style.color='#FFD4C9'; msg.textContent='Error: '+error.message; return; }
+  msg.style.color='#C4F8EB';
+  msg.textContent='📨 ¡Enlace enviado! Revisa tu correo (y la carpeta de spam). Abre el enlace desde este mismo dispositivo para crear tu nueva contraseña.';
+}
+// Manejar el regreso desde el email (enlace con #access_token / type=recovery)
+async function manejarResetEmail(){
+  const h=location.hash;
+  if(h&&h.includes('type=recovery')){
+    const params=new URLSearchParams(h.substring(1));
+    const at=params.get('access_token'), rt=params.get('refresh_token');
+    if(at&&rt){
+      const { error }=await sb.auth.setSession({access_token:at,refresh_token:rt});
+      if(!error){
+        // Pedir nueva contraseña en un prompt de la propia app
+        const nueva=prompt('🔐 Crea tu NUEVA contraseña (mínimo 6 caracteres):');
+        if(nueva&&nueva.length>=6){
+          const { error:e2 }=await sb.auth.updateUser({password:nueva});
+          if(!e2){ alert('✅ Contraseña actualizada. Ya puedes iniciar sesión con la nueva.'); }
+          else { alert('Error: '+e2.message); }
+        }
+        history.replaceState(null,'',location.pathname);
+        location.href=location.pathname;
+      }
+    }
+  }
+}
+document.addEventListener('DOMContentLoaded',()=>{ setTimeout(()=>{ try{manejarResetEmail();}catch(e){} },1500); });
 </script>
 </body>
 </html>
